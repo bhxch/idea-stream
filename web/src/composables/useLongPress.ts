@@ -27,6 +27,16 @@ export type LongPressHandlers = {
   onPointercancel: (e: PointerEvent) => void;
   onPointerleave: (e: PointerEvent) => void;
   onContextmenu: (e: MouseEvent) => void;
+  /**
+   * click 的**捕获段**监听（`onClickCapture` 的 `Capture` 后缀会被 Vue
+   * 绑成 `addEventListener(…, { capture: true })`）。
+   *
+   * 长按触发后抬手，浏览器还会补发一个 click；它落在条目内部的
+   * 正文（误开编辑框）或勾选框（误翻转）上。child 自己的 click 处理器
+   * 比 article 的**冒泡**处理器先跑，等冒泡到 article 再拦已经晚了 ——
+   * 所以必须站到捕获段，在事件进 child 之前把它吞掉。
+   */
+  onClickCapture: (e: MouseEvent) => void;
 };
 
 /**
@@ -40,6 +50,10 @@ export type LongPressHandlers = {
  *
  * 为什么限定 touch/pen：桌面鼠标「按住不动」是文本选中/拖拽的前奏，
  * 把它当长按会让桌面用户按住条目时莫名其妙弹菜单。
+ *
+ * 触发后抬手，浏览器还会补发一个 click —— 不拦的话它落在正文上误开
+ * 编辑框、落在勾选框上误翻转。{@link onClickCapture} 在捕获段把它吞掉，
+ * 普通点击完全不受影响。
  *
  * 状态是**每次调用一份**（闭包变量）：一个页面里每条想法一个长按目标，
  * 各自的计时器、起点、触发标志必须互不干扰 —— 这里不是 useTagMode 那种
@@ -65,10 +79,14 @@ export function useLongPress(options: LongPressOptions): LongPressHandlers {
   let startY = 0;
 
   /**
-   * 长按已经触发、手指还没抬起。
+   * 长按已经触发，它补发的 click 还没处理掉。
    *
-   * 触发之后手指多半还按着，pointermove 会继续来 —— 有这个标志才能把
-   * 「触发后的后续事件」整体无视，保证一次按压只触发一次。
+   * 两个用途：触发之后手指多半还按着，pointermove 会继续来 —— 有这个
+   * 标志才能把「触发后的后续事件」整体无视，保证一次按压只触发一次；
+   * 抬手后浏览器补发的 click（见 {@link onClickCapture}）要靠它认出来
+   * 并吞掉。复位点只有两处：吞掉那次 click、下一次 pointerdown（防
+   * 补发 click 没来 —— 比如被 pointercancel 接管 —— 时标志滞留）。
+   * **pointerup 不复位**：click 在抬起之后才来，抬起就清标志就拦不住了。
    */
   let fired = false;
 
@@ -94,8 +112,8 @@ export function useLongPress(options: LongPressOptions): LongPressHandlers {
   /** 手势提前结束（抬起 / 取消 / 离开）的三条路径共用这一条清理。 */
   function release(): void {
     cancelTimer();
-    // 到抬起为止触发标志才复位：下一次按压从干净状态开始。
-    fired = false;
+    // 不在这里复位 fired：长按触发后补发的 click 在 pointerup **之后**
+    // 才来，标志得活到 onClickCapture 吞掉它为止（复位点见 fired 注释）。
   }
 
   function onPointerdown(e: PointerEvent): void {
@@ -110,6 +128,8 @@ export function useLongPress(options: LongPressOptions): LongPressHandlers {
     cancelTimer();
     startX = e.clientX;
     startY = e.clientY;
+    // 新按压从干净状态开始；这也是上一按触发后没来 click 时标志滞留的
+    // 唯一复位点（比如 pointercancel 接管了手势）。
     fired = false;
     timer = setTimeout(() => {
       // 到点了：先把状态收干净（timer 归位、置已触发），再通知调用方。
@@ -159,6 +179,21 @@ export function useLongPress(options: LongPressOptions): LongPressHandlers {
     e.preventDefault();
   }
 
+  function onClickCapture(e: MouseEvent): void {
+    // 普通点击（没触发过长按）一丝一毫都不能动：这里什么都不做，
+    // 连 preventDefault 都不碰，点按正文开编辑、点勾选框翻转照旧。
+    if (!fired) {
+      return;
+    }
+    // 长按触发后补发的 click：preventDefault 挡住原生行为（勾选框翻转
+    // 等），stopPropagation 挡住 child 的 click 处理器（正文误开编辑框）
+    // —— 捕获段先于 child 执行，这两个一起上才能吞干净。
+    e.preventDefault();
+    e.stopPropagation();
+    // 只吞这一次：吞完就复位，用户接着的正常点击不受影响。
+    fired = false;
+  }
+
   return {
     onPointerdown,
     onPointermove,
@@ -168,5 +203,6 @@ export function useLongPress(options: LongPressOptions): LongPressHandlers {
     onPointercancel: release,
     onPointerleave: release,
     onContextmenu,
+    onClickCapture,
   };
 }

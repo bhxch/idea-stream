@@ -19,6 +19,11 @@ function contextMenu(): MouseEvent {
   return { preventDefault: vi.fn() } as unknown as MouseEvent;
 }
 
+/** 造一个 click 事件：断言「拦不拦」看 `preventDefault` / `stopPropagation` 有没有被调。 */
+function click(): MouseEvent {
+  return { preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as MouseEvent;
+}
+
 beforeEach(() => {
   // 长按的全部行为都由「450ms 到点」驱动，真实等待 450ms 会把测试拖慢，
   // 用假时钟手动拨：既快，又能精确断言「449ms 没触发、450ms 触发」。
@@ -150,5 +155,45 @@ describe('useLongPress', () => {
     cancelHandlers.onPointermove(pointer('touch', 21, 0));
     vi.advanceTimersByTime(100);
     expect(onLongPress).toHaveBeenCalledTimes(2);
+  });
+
+  it('长按触发后的那次 click 在捕获段被吞（防误开编辑/误翻勾选），且只吞一次', () => {
+    const onLongPress = vi.fn();
+    const handlers = useLongPress({ onLongPress });
+
+    handlers.onPointerdown(pointer('touch', 0, 0));
+    vi.advanceTimersByTime(450);
+    // 抬手在前：补发的 click 是 pointerup **之后**才来的，标志必须活过抬起。
+    handlers.onPointerup(pointer('touch', 0, 0));
+
+    // 捕获段拦下这次 click：child（正文/勾选框）的 click 处理器比 article
+    // 的冒泡处理器先跑，只有 preventDefault + stopPropagation 都到位，
+    // 才既挡住原生勾选翻转、又不让事件落到 child 头上。
+    const swallowed = click();
+    handlers.onClickCapture(swallowed);
+    expect(swallowed.preventDefault).toHaveBeenCalledTimes(1);
+    expect(swallowed.stopPropagation).toHaveBeenCalledTimes(1);
+
+    // 只吞触发后的那一次：新按压（没等到点就抬起）是普通点击，照常放行。
+    handlers.onPointerdown(pointer('touch', 0, 0));
+    handlers.onPointerup(pointer('touch', 0, 0));
+    const normal = click();
+    handlers.onClickCapture(normal);
+    expect(normal.preventDefault).not.toHaveBeenCalled();
+    expect(normal.stopPropagation).not.toHaveBeenCalled();
+  });
+
+  it('未触发长按的正常按压，click 不拦（普通点击路径零改动）', () => {
+    const onLongPress = vi.fn();
+    const handlers = useLongPress({ onLongPress });
+
+    // 没等到点就抬手：普通点按，click 必须原样过去。
+    handlers.onPointerdown(pointer('touch', 0, 0));
+    handlers.onPointerup(pointer('touch', 0, 0));
+    const normal = click();
+    handlers.onClickCapture(normal);
+    expect(normal.preventDefault).not.toHaveBeenCalled();
+    expect(normal.stopPropagation).not.toHaveBeenCalled();
+    expect(onLongPress).not.toHaveBeenCalled();
   });
 });
