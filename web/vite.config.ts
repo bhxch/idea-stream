@@ -23,6 +23,10 @@ export default defineConfig({
     // 环境是 node 时只要有 spec import 了 router.ts 就会在收集阶段报
     // "window is not defined"。单文件 pragma 容易漏，这里全局设死。
     environment: 'jsdom',
+    // vitest 5 + jsdom 31 下环境创建明显变慢（40 个文件累计 ~95s），
+    // 高并发抢 CPU 时个别重用例（首页滚动加载那两个）偶发超过默认 5s。
+    // 它们单跑稳定通过，超时是环境慢不是逻辑挂，全局放宽到 15s。
+    testTimeout: 15000,
     // e2e/ 下的用例由 **Playwright** 跑（web/e2e/），不归 Vitest 管 ——
     // 它们 import 的是 @playwright/test，在 Vitest 里跑不起来。
     // Vitest 默认的 include 会把它们收进来，所以这里显式排掉。
