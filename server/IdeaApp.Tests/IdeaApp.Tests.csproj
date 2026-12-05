@@ -5,13 +5,25 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- xunit.v3 的测试程序集是自执行程序（也是 VSTest 桥的形态要求）。 -->
+    <OutputType>Exe</OutputType>
+    <!--
+      xUnit1051（HttpClient 调用补 TestContext.Current.CancellationToken）在
+      全项目 438 处 HTTP 调用上触发，机械改写的回归风险大于取消响应性的收益；
+      先关闭保持 v2→v3 行为等价，要采纳时单独立项逐文件改。
+    -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <!--
+      xunit.v3（MTP 形态）：测试程序集是自执行程序，dotnet test 走
+      global.json 里 test.runner = Microsoft.Testing.Platform 的新体验。
+      旧 VSTest 通道的 Microsoft.NET.Test.Sdk / xunit.runner.visualstudio
+      不再需要——MTP 2.0 会移除那条 legacy 通道。
+    -->
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
   <ItemGroup>

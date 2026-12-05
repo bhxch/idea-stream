@@ -16,5 +16,14 @@
     "version": "11.0.100",
     "rollForward": "latestPatch",
     "allowPrerelease": false
+  },
+
+  // dotnet test 走 .NET 11 SDK 的 MTP 新体验：测试项目（IdeaApp.Tests，xunit.v3）
+  // 是 Microsoft.Testing.Platform 形态的自执行程序。没有这一节，dotnet test
+  // 默认走 VSTest 模式，会撞上「VSTest target is no longer supported by
+  // Microsoft.Testing.Platform on .NET 10 SDK and later」的硬错误。
+  // 命令形态随之变化：dotnet test --project <路径>（位置参数不再可用）。
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
   }
 }

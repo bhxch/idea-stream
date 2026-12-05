@@ -135,7 +135,8 @@ public sealed class UnsupportedMediaTypeCoverageTests
 
         foreach (var inlineData in method.GetCustomAttributes<InlineDataAttribute>())
         {
-            var row = inlineData.GetData(method).Single();
+            // v3 把行数据直接暴露为 Data 属性（object?[]），不用再走 GetData。
+            var row = inlineData.Data;
 
             routes.Add($"{row[0]} {row[1]}");
         }

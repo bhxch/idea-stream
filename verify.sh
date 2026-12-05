@@ -75,7 +75,7 @@ run_step "文档机械闸门（两份 README 的链接/命令/路径/默认值/�
     node tools/check-readme.mjs
 
 run_step "服务端测试（dotnet test）" \
-    dotnet test server/IdeaApp.Tests/IdeaApp.Tests.csproj --nologo -v q
+    dotnet test --project server/IdeaApp.Tests/IdeaApp.Tests.csproj --nologo -v q
 
 run_step "取件器单测（python3 -m unittest）" \
     python3 -m unittest discover -s skills/idea-manager-client/tests

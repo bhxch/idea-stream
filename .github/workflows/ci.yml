@@ -62,7 +62,7 @@ jobs:
           dotnet-version: '11.0.100'
 
       - name: dotnet test
-        run: dotnet test server/IdeaApp.Tests/IdeaApp.Tests.csproj
+        run: dotnet test --project server/IdeaApp.Tests/IdeaApp.Tests.csproj
 
   frontend:
     name: 前端（typecheck / vitest / build）
