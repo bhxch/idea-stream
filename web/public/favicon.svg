@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- PWA any 图标:圆角底 + 灵感火花。maskable 版见 icon-maskable.svg(图形整体缩
+       0.80 收进中心 safe zone;safe zone = 512 图上中心 80% 圆,半径 ~205px)。
+       改这里后要重跑本目录的 magick 命令重生成 PNG(见 spec 2026-12-05-pwa-design)。 -->
+  <rect width="512" height="512" rx="112" fill="#1d1d26"/>
+  <path d="M256 116 C268 196 316 244 396 256 C316 268 268 316 256 396 C244 316 196 268 116 256 C196 244 244 196 256 116 Z" fill="#f5b431"/>
+  <circle cx="392" cy="128" r="28" fill="#f5b431" opacity="0.55"/>
+  <circle cx="128" cy="380" r="18" fill="#f5b431" opacity="0.3"/>
+</svg>
