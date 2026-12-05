@@ -188,7 +188,23 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
 
 // 静态文件：把 web/ 的 Vite 构建产物发出去。
 // 必须在 MapFallbackToFile 之前 —— 反了的话 wwwroot/assets/ 下的 JS/CSS 全 404，页面白屏。
-app.UseStaticFiles();
+//
+// sw.js 与 manifest.webmanifest 要「可缓存但先问服务器」（no-cache = 带 ETag
+// 条件再验证，命中就是 304，没有性能损失）：静态中间件默认只发 ETag/
+// Last-Modified，浏览器按启发式（约 Last-Modified 时龄的 10%）当新鲜 ——
+// 部署新版后，装了 PWA 的老用户几天内 SW 更新检查都拿不到新脚本，
+// onNeedRefresh 不触发，更新提示整条链路延迟失效。
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        var path = ctx.Context.Request.Path;
+        if (path == "/sw.js" || path == "/manifest.webmanifest")
+        {
+            ctx.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    },
+});
 
 // 端点共用的异常包装需要日志器：未预期的异常只进日志，不进响应体。
 ApiResults.UseLogger(app.Logger);
@@ -271,7 +287,20 @@ app.Map("/api/{**rest}", () => ApiResults.Run(() =>
 // （/api/** 由上面那层兜底先接走了 —— 路由的字面量段 "api" 优先）。
 //
 // 必须是**最后**一个映射 —— 它是 catch-all，放在它后面的 MapXxxEndpoints() 永远不会命中。
-app.MapFallbackToFile("index.html");
+//
+// index.html 同样 no-cache：它是引用带 hash 产物的入口，被启发式缓存的话，
+// 部署新版后旧 HTML 还指向已被 emptyOutDir 清掉的 assets —— 白屏。
+// （带 hash 的 /assets/* 不受限，可放心长缓存，这里不用管。）
+app.MapFallbackToFile("index.html", new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.Context.Request.Path == "/index.html" || !ctx.Context.Request.Path.HasValue)
+        {
+            ctx.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    },
+});
 
 app.Run();
 
