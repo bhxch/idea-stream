@@ -51,6 +51,8 @@ describe('UpdatePrompt', () => {
     await flushPromises();
     await wrapper.get('.update-prompt__reload').trigger('click');
     expect(mocks.applyUpdate).toHaveBeenCalledTimes(1);
+    // 提示先收、刷新随后发生 —— 别让「点了刷新」之后提示还挂在屏上。
+    expect(wrapper.find('.update-prompt').exists()).toBe(false);
     wrapper.unmount();
   });
 
