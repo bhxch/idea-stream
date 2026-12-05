@@ -57,7 +57,7 @@ builder.Configuration.AddEnvironmentVariables("IDEA_");
 // 保住「未登记的类型在开发期就抛 NoMetadataForType」这条 AOT 防线。
 builder.Services.AddOpenApi(IdeaOpenApi.Configure);
 
-// ProblemDetails 服务：UseExceptionHandler() 在 .NET 10 里**要求**它存在
+// ProblemDetails 服务：UseExceptionHandler() 在 .NET 11 里**要求**它存在
 // （没有它，中间件构造时就抛 InvalidOperationException：应用起不来）。
 //
 // 它只在本应用自己的 handler 都没接住异常时才被用到（框架兜底写一份 ProblemDetails）。
@@ -169,7 +169,7 @@ var app = builder.Build();
 // （spec §16.3）。不接这个中间件，应用不知道自己被 HTTPS 代理着
 //（Request.Scheme 永远是 http），生成的绝对链接与重定向都会指向 http。
 //
-// **必须显式点名要处理哪些头**：.NET 10 的 ForwardedHeadersOptions 默认值是
+// **必须显式点名要处理哪些头**：.NET 11 的 ForwardedHeadersOptions 默认值是
 // ForwardedHeaders.None —— 一个头都不处理，中间件等于没挂。实测（临时探针端点）：
 // 不显式点名时，带着 X-Forwarded-Proto: https 进来的请求，Request.Scheme 仍然是 http。
 //
@@ -246,7 +246,7 @@ OpenApiExporter.ExportIfRequested(app);
 // 那个 catch-all 会把「路径打错」变成 200 + HTML，而这个 API 是给 agent 读的
 // （契约在 openapi/idea-v1.json）—— agent 只看状态码会把「路径打错」当成成功。
 //
-// 用 **Map** 而不是 **MapFallback**：.NET 10 的 MapFallback 有 4 个公开重载 ——
+// 用 **Map** 而不是 **MapFallback**：.NET 11 的 MapFallback 有 4 个公开重载 ——
 // 两族（RequestDelegate 族与 Delegate 族），每族两个（带 pattern 与不带 pattern）：
 // (RequestDelegate)、(string, RequestDelegate)、(Delegate)、(string, Delegate)。
 // 本轮两次隔离探针各测到其中一族，观测到的行为相反 ——

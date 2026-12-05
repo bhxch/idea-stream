@@ -85,7 +85,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// 往上找仓库根：bin/Debug/net10.0 → … → 仓库根（认 IdeaApp.sln）。
+    /// 往上找仓库根：bin/Debug/net11.0 → … → 仓库根（认 IdeaApp.sln）。
     /// </summary>
     private static string RepositoryRoot()
     {

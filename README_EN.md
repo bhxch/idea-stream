@@ -4,7 +4,7 @@ A personal idea notebook for a single user and a single instance. The browser an
 the application only listens on the loopback address, and everything exposed externally goes through an nginx
 reverse proxy (TLS and access control both live in the nginx layer).
 
-- **Backend**: .NET 10 + SQLite + Native AOT — hand-written SQL, no ORM, no reflection-based serialization, no template engine.
+- **Backend**: .NET 11 + SQLite + Native AOT — hand-written SQL, no ORM, no reflection-based serialization, no template engine.
 - **Frontend**: Vue 3 + TypeScript + Vite, the build output drops straight into the backend's `wwwroot/`, served same-origin by the backend.
 - **Agent access**: REST API + SSE (a long-lived connection the server pushes events over one way); the interface
   contract is the OpenAPI 3.1 document committed to the repository;
@@ -70,7 +70,7 @@ dotnet publish server/IdeaApp/IdeaApp.csproj -c Release -r linux-x64 \
 
 ```bash
 # ③ Start the server — repo root (the directory ② produces; it does not exist before the publish)
-PUBLISH=server/IdeaApp/bin/Release/net10.0/linux-x64/publish
+PUBLISH=server/IdeaApp/bin/Release/net11.0/linux-x64/publish
 cd "$PUBLISH" && ./IdeaApp
 ```
 
@@ -93,7 +93,7 @@ at `/openapi/v1.json`. The first start creates the database and the tables autom
 > contain it. Publish without building the frontend and you get an **empty wwwroot** — the app starts as usual,
 > `/api/*` works as usual, the page is blank, and **nothing reports an error** (the static file middleware simply
 > cannot find the files).
-> After publishing, run `ls server/IdeaApp/bin/Release/net10.0/linux-x64/publish/wwwroot`
+> After publishing, run `ls server/IdeaApp/bin/Release/net11.0/linux-x64/publish/wwwroot`
 > and confirm that `index.html` and `assets/` are both there.
 
 > ⚠️ **Step ② depends on .NET SDK 11.0.100 and clang**: with a different SDK version, `restore` can fail outright
@@ -270,7 +270,7 @@ docs/
     reviews/                Interface review conclusions
 .github/workflows/ci.yml    GitHub Actions (6 jobs)
 server/
-  IdeaApp/                  The backend application (.NET 10, Native AOT)
+  IdeaApp/                  The backend application (.NET 11, Native AOT)
     Domain/                 The domain model, MonotonicGuid (UUIDv7), the tokenizer
     Application/            The use-case service layer (projects / ideas / tags / trash / webhook / delivery / search)
     Infrastructure/         SQL, the event bus, SSE, webhook delivery, the OpenAPI export, schema.sql
@@ -348,7 +348,7 @@ dotnet publish server/IdeaApp/IdeaApp.csproj -c Release -r linux-x64 \
   -p:PublishAot=true -p:InvariantGlobalization=true
 ```
 
-The output lands in `server/IdeaApp/bin/Release/net10.0/linux-x64/publish/`:
+The output lands in `server/IdeaApp/bin/Release/net11.0/linux-x64/publish/`:
 
 | File | Has to be copied along? | Notes |
 |---|---|---|
@@ -407,7 +407,7 @@ server runs on `http://127.0.0.1:5173`, and `/api` is forwarded by the Vite prox
 ### Production (AOT artifact)
 
 ```bash
-PUBLISH=server/IdeaApp/bin/Release/net10.0/linux-x64/publish
+PUBLISH=server/IdeaApp/bin/Release/net11.0/linux-x64/publish
 cd "$PUBLISH"
 
 IDEA_Urls=http://127.0.0.1:5080 \
@@ -469,7 +469,7 @@ directory the executable lives in (`AppContext.BaseDirectory` in the code):
 | How it is run | Application directory | Where `data/idea.db` lands |
 |---|---|---|
 | AOT single-file publish (`/opt/idea/IdeaApp`) | `/opt/idea/` | `/opt/idea/data/idea.db` |
-| `dotnet run` (development) | `server/IdeaApp/bin/Debug/net10.0/` | `server/IdeaApp/bin/Debug/net10.0/data/idea.db` |
+| `dotnet run` (development) | `server/IdeaApp/bin/Debug/net11.0/` | `server/IdeaApp/bin/Debug/net11.0/data/idea.db` |
 
 **It must not be resolved against the current working directory**: under systemd without `WorkingDirectory` set the
 CWD is `/`, and the database file would land in `/data/idea.db` — unpredictable, possibly without the permission,
@@ -477,7 +477,7 @@ and it may clobber unrelated data. If you want the database file inside the proj
 give an absolute path explicitly (see [Running · Development](#development)).
 
 **If you follow the [Quick Start](#quick-start), the database lands inside the publish directory** —
-`server/IdeaApp/bin/Release/net10.0/linux-x64/publish/data/idea.db` — and `bin/` is in `.gitignore`
+`server/IdeaApp/bin/Release/net11.0/linux-x64/publish/data/idea.db` — and `bin/` is in `.gitignore`
 (line 2 of `.gitignore`), so a single `git clean -xdf` wipes it together with the WAL. If you want a stable
 location, point `IDEA_Database__Path` outside the publish directory (for example `/var/lib/idea/idea.db`).
 
@@ -578,7 +578,7 @@ file name → `skill_file_not_found` — different directions to debug.
 The application side has `UseForwardedHeaders()`: `X-Forwarded-Proto` / `X-Forwarded-For` / `X-Forwarded-Host` are
 trusted, **but only from a proxy on the loopback address**. It works out of the box when nginx and the application run
 on the same machine; when nginx runs on another machine you have to add `KnownProxies` in the code, otherwise these
-headers have no effect (the application thinks it is still on http). Note that .NET 10's `ForwardedHeadersOptions`
+headers have no effect (the application thinks it is still on http). Note that .NET 11's `ForwardedHeadersOptions`
 defaults to `ForwardedHeaders.None` — unless you explicitly name the headers to handle, the middleware is effectively
 not attached.
 

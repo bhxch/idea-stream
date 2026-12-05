@@ -3,7 +3,7 @@
 个人自用的 idea 想法流：单用户、单实例。浏览器与 agent 共用同一套 REST API，
 应用只监听回环地址，对外一律走 nginx 反代（TLS 与访问控制都在 nginx 层）。
 
-- **后端**：.NET 10 + SQLite + Native AOT —— 手写 SQL、无 ORM、无反射式序列化、无模板引擎。
+- **后端**：.NET 11 + SQLite + Native AOT —— 手写 SQL、无 ORM、无反射式序列化、无模板引擎。
 - **前端**：Vue 3 + TypeScript + Vite，构建产物直接落进后端的 `wwwroot/`，由后端同源托管。
 - **agent 接入**：REST API + SSE（服务端单向推事件的长连接），接口契约是提交进仓库的 OpenAPI 3.1；
   agent skill 的说明书**由服务端分发**，永远与接口同一版本。
@@ -67,7 +67,7 @@ dotnet publish server/IdeaApp/IdeaApp.csproj -c Release -r linux-x64 \
 
 ```bash
 # ③ 起服务 —— 仓库根（② 的产物目录；publish 之前它不存在）
-PUBLISH=server/IdeaApp/bin/Release/net10.0/linux-x64/publish
+PUBLISH=server/IdeaApp/bin/Release/net11.0/linux-x64/publish
 cd "$PUBLISH" && ./IdeaApp
 ```
 
@@ -89,7 +89,7 @@ python3 ~/.zcode/skills/idea-manager/scripts/fetch.py
 > ⚠️ **第 ① 步不能省**：`server/IdeaApp/wwwroot/` 被 `.gitignore` 排除，仓库里没有它。
 > 忘了构建就发布，拿到的是一个**空 wwwroot** —— 应用照常起、`/api/*` 照常工作、
 > 页面全白，而且**没有任何报错**（静态文件中间件只是找不到文件）。
-> 发布后用 `ls server/IdeaApp/bin/Release/net10.0/linux-x64/publish/wwwroot`
+> 发布后用 `ls server/IdeaApp/bin/Release/net11.0/linux-x64/publish/wwwroot`
 > 确认 `index.html` 与 `assets/` 都在。
 
 > ⚠️ **第 ② 步依赖 .NET SDK 11.0.100 与 clang**：换成别的 SDK 版本，
@@ -261,7 +261,7 @@ docs/
     reviews/                界面复核结论
 .github/workflows/ci.yml    GitHub Actions（6 个 job）
 server/
-  IdeaApp/                  后端应用（.NET 10，Native AOT）
+  IdeaApp/                  后端应用（.NET 11，Native AOT）
     Domain/                 领域模型、MonotonicGuid（UUIDv7）、分词器
     Application/            用例服务层（项目/想法/标签/回收站/webhook/投递/搜索）
     Infrastructure/         SQL、事件总线、SSE、webhook 投递、OpenAPI 导出、schema.sql
@@ -339,7 +339,7 @@ dotnet publish server/IdeaApp/IdeaApp.csproj -c Release -r linux-x64 \
   -p:PublishAot=true -p:InvariantGlobalization=true
 ```
 
-产物在 `server/IdeaApp/bin/Release/net10.0/linux-x64/publish/`：
+产物在 `server/IdeaApp/bin/Release/net11.0/linux-x64/publish/`：
 
 | 文件 | 必须一起拷？ | 说明 |
 |---|---|---|
@@ -399,7 +399,7 @@ npm run dev
 ### 生产（AOT 产物）
 
 ```bash
-PUBLISH=server/IdeaApp/bin/Release/net10.0/linux-x64/publish
+PUBLISH=server/IdeaApp/bin/Release/net11.0/linux-x64/publish
 cd "$PUBLISH"
 
 IDEA_Urls=http://127.0.0.1:5080 \
@@ -457,14 +457,14 @@ OpenAPI 文档写到该文件（见[OpenAPI 与 API 用法](#openapi-与-api-用
 | 跑法 | 应用目录 | `data/idea.db` 落在 |
 |---|---|---|
 | AOT 单文件发布（`/opt/idea/IdeaApp`） | `/opt/idea/` | `/opt/idea/data/idea.db` |
-| `dotnet run`（开发） | `server/IdeaApp/bin/Debug/net10.0/` | `server/IdeaApp/bin/Debug/net10.0/data/idea.db` |
+| `dotnet run`（开发） | `server/IdeaApp/bin/Debug/net11.0/` | `server/IdeaApp/bin/Debug/net11.0/data/idea.db` |
 
 **不能按当前工作目录解析**：用 systemd 跑且没设 `WorkingDirectory` 时 CWD 是 `/`，
 库文件会落到 `/data/idea.db` —— 不可预期、可能没权限，也可能误伤别的数据。
 开发时想让库文件落在项目目录，显式给绝对路径即可（见[运行 · 开发](#开发)）。
 
 **按[快速开始](#快速开始)跑，库会落在发布目录里** ——
-`server/IdeaApp/bin/Release/net10.0/linux-x64/publish/data/idea.db`，
+`server/IdeaApp/bin/Release/net11.0/linux-x64/publish/data/idea.db`，
 而 `bin/` 在 `.gitignore` 里（`.gitignore` 第 2 行），一次 `git clean -xdf`
 就把它连同 WAL 一起抹掉。想要一个稳的位置，把 `IDEA_Database__Path`
 指到发布目录之外（例如 `/var/lib/idea/idea.db`）。
@@ -558,7 +558,7 @@ ls skill/idea-manager/SKILL.md   # 没有它，取说明书会 404 skill_not_dis
 应用侧接了 `UseForwardedHeaders()`：`X-Forwarded-Proto` / `X-Forwarded-For` /
 `X-Forwarded-Host` 会被采信，**但只信回环地址来的代理**。nginx 与应用同机时直接可用；
 nginx 在别的机器上要在代码里显式加 `KnownProxies`，否则这些头不生效
-（应用会以为自己还在 http 上）。注意 .NET 10 的 `ForwardedHeadersOptions` 默认
+（应用会以为自己还在 http 上）。注意 .NET 11 的 `ForwardedHeadersOptions` 默认
 `ForwardedHeaders.None` —— 不显式点名要处理哪些头，中间件等于没挂。
 
 ### 首次访问
