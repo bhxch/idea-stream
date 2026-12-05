@@ -4,9 +4,9 @@ Idea Stream 前端的功能点 × 现有 E2E 用例的对照表。
 
 - **覆盖范围**：`web/src/pages`、`web/src/components`、`web/src/composables`、`web/src/stores`、`web/src/router.ts` 里
   用户能直接操作到的功能。
-- **用例来源**：`web/e2e/*.spec.ts`。现有规模：`npx playwright test --list` → **226 条用例 / 15 个文件**
+- **用例来源**：`web/e2e/*.spec.ts`。现有规模：`npx playwright test --list` → **234 条用例 / 18 个文件**
   （layout 49、navigation 35、ideas 29、webhooks 24、projects 22、trash 11、search 10、extra-1 8、
-  extra-3 8、extra-4 8、extra-6 8、extra-2 5、extra-5 4、fixtures 4、smoke 1）。
+  extra-3 8、extra-4 8、extra-6 8、extra-2 5、mobile-actions 4、extra-5 4、fixtures 4、theme 2、pwa 2、smoke 1）。
 - **读法**：「覆盖它的用例」列写用例标题 + 文件；`—` 表示**没有用例覆盖**（漏掉的功能点）。
   漏掉的理由写在「备注」列里，代码位置以 `文件:行` 标出。
 
@@ -260,6 +260,16 @@ Idea Stream 前端的功能点 × 现有 E2E 用例的对照表。
 | 全局 | 移动端点按目标 ≥ 32×32（5 路由） | layout.spec.ts:735（5 条） | — |
 | 全局 | 移动端点按目标：新加的「Webhook」入口与「想法」入口 ≥ 32×32 | layout.spec.ts:837、layout.spec.ts:854 | — |
 | 全局 | 管理页铺满（回收站 / 项目管理），Webhook 表单保持窄 | layout.spec.ts:1279 | — |
+
+### 2.7 PWA（manifest.webmanifest / sw.js / UpdatePrompt.vue）
+
+| 页面 | 功能点 | 覆盖它的用例 | 备注 |
+|---|---|---|---|
+| 全局 | 可安装 manifest：name / display 字段随构建产物可取 | pwa.spec.ts:8 | — |
+| 全局 | 图标可达：manifest 声明的 4 个 PNG（any + maskable）都 200 | pwa.spec.ts:8 | — |
+| 全局 | SW 注册成功（/sw.js） | pwa.spec.ts:8 | — |
+| 全局 | `/api` 不缓存：SW 活动下 /api/health 仍返回实时 JSON | pwa.spec.ts:28 | — |
+| 全局 | 新版本 prompt 提示（onNeedRefresh 才弹、点了才切） | — | 单测覆盖（UpdatePrompt.spec.ts，5 条）；真实更新流程要发两个版本才能演，不进 e2e |
 
 ---
 
