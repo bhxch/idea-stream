@@ -29,6 +29,12 @@ test('PWA:SW 注册成功,manifest 与 4 个图标可达', async ({ page, reques
   // 时龄的 10%)会让「发新版 → onNeedRefresh」这条更新链路拖上几天才生效。
   expect((await request.get('/sw.js')).headers()['cache-control']).toBe('no-cache');
   expect((await request.get('/manifest.webmanifest')).headers()['cache-control']).toBe('no-cache');
+
+  // precache 清单里要有 manifest(generateSW 会自动收,globPatterns 里并不含
+  // webmanifest)—— 离线二次访问时安装态才完整。这条防将来改 globPatterns
+  // 或升级插件时把它弄丢,离线时才暴露。
+  const swSource = await (await request.get('/sw.js')).text();
+  expect(swSource).toContain('manifest.webmanifest');
 });
 
 test('PWA:SW 活动下 /api/health 仍返回实时 JSON(不被 navigateFallback 拦成 HTML)', async ({ page }) => {
