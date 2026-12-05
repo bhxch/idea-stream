@@ -5,7 +5,10 @@ import { formatRelativeTime } from '../lib/format';
 import { flattenLines, highlightLines, tagHitFlags } from '../lib/highlight';
 import type { SaveOptions, SaveOutcome } from '../lib/save';
 import { firstLine } from '../lib/text';
+import { useLongPress } from '../composables/useLongPress';
+import IdeaActionSheet from './IdeaActionSheet.vue';
 import TagEditor from './TagEditor.vue';
+import { showToast } from './ToastHost.vue';
 
 const props = defineProps<{
   /** 这一条想法。 */
@@ -169,6 +172,21 @@ watch(
 
 /** 删除的二次确认。 */
 const confirmingDelete = ref(false);
+
+/**
+ * 长按动作单是否展开。
+ *
+ * 窄屏的主入口：整条长按（只认 touch/pen，见 {@link useLongPress}）或点
+ * 「更多操作」呼出。桌面上这颗触发钮 display:none、长按也不认鼠标，
+ * 这个状态到不了桌面 —— 桌面交互一条没动。
+ */
+const sheetOpen = ref(false);
+
+const longPressHandlers = useLongPress({
+  onLongPress: () => {
+    sheetOpen.value = true;
+  },
+});
 
 /**
  * 某个字段的命中位置。
@@ -542,6 +560,30 @@ function confirmDelete(): void {
   confirmingDelete.value = false;
   emit('delete', props.idea.id);
 }
+
+/* ── 长按动作单（窄屏主入口，模板尾部挂载）────────────────────────────── */
+
+/** 动作单「标记完成」：与桌面完成按钮同一条 emit，发完把单子收走。 */
+function onSheetToggleDone(): void {
+  emit('toggle-done', props.idea.id);
+  sheetOpen.value = false;
+}
+
+/** 动作单「编辑标签」：复用桌面「🏷 标签」的同一条路径（草稿恢复、静默补存都在里面）。 */
+function onSheetEditTags(): void {
+  startTagEdit();
+  sheetOpen.value = false;
+}
+
+/**
+ * 动作单「删除」：软删，不二次确认 —— 窄屏上没有地方摆确认条，而且删除可逆
+ * （回收站可捞回），提示一声就够。桌面「问一句再删」的路径保持原样。
+ */
+function onSheetRemove(): void {
+  emit('delete', props.idea.id);
+  showToast('已进回收站');
+  sheetOpen.value = false;
+}
 </script>
 
 <template>
@@ -549,7 +591,13 @@ function confirmDelete(): void {
     class="idea"
     :class="{ 'idea--done': idea.done, 'idea--selected': selected, highlight }"
     :data-idea-id="idea.id"
+    v-bind="longPressHandlers"
   >
+    <!--
+      长按手势绑在整条上（事件名是 on* 形式，v-bind 一把展开成 pointer/contextmenu 监听）：
+      窄屏的主入口；桌面鼠标不参与长按（见 useLongPress 的 touch/pen 限定）。
+    -->
+
     <!--
       勾选框：正文的左边那一栏。
       桌面端悬停/聚焦才显形（见样式里的媒体查询），窄屏与无悬停能力的设备常驻。
@@ -611,6 +659,13 @@ function confirmDelete(): void {
       </button>
 
       <!--
+        完成圆点：窄屏 meta 行里的完成态指示（纯展示，aria-hidden 不进读屏树 ——
+        「切完成」的语义随「更多操作」动作单走，完成态符号退化为纯显示）。
+        桌面由样式藏起（那边有真按钮）。
+      -->
+      <span class="meta__done-dot" aria-hidden="true">{{ idea.done ? '●' : '○' }}</span>
+
+      <!--
         标签 chips：常驻（有才显示）。
         class 名保留 `.tags` / `.chip`（旧样式与断言按它们选），
         `.meta__tags` 是它在 meta 行里的位置钩子。
@@ -622,6 +677,8 @@ function confirmDelete(): void {
           <mark v-if="tagHits[index]">{{ tag }}</mark>
           <template v-else>{{ tag }}</template>
         </li>
+        <!-- 第三枚起窄屏整枚藏掉（见 ≤767px 样式），枚数折进这枚徽标；桌面由样式藏起。 -->
+        <li v-if="idea.tags.length > 2" class="chip chip--more">+{{ idea.tags.length - 2 }}</li>
       </ul>
 
       <!-- 编号：淡色圆底 + 普通数字（不用 ①②③ —— 一页有 101 条，带圈字符没一致的写法）。 -->
@@ -653,6 +710,23 @@ function confirmDelete(): void {
       >
         🗑
       </button>
+
+      <!--
+        更多操作：窄屏动作单的触发钮。
+        窄屏上整条长按是主入口，这颗钮平时隐形（见 ≤767px 样式），
+        键盘 Tab 到它时显形 —— 隐藏控件不得是唯一入口；
+        完成态语义随键盘路径挂在 aria-pressed 上。桌面 display:none，不参与。
+      -->
+      <button
+        class="meta__more"
+        type="button"
+        aria-label="更多操作"
+        aria-haspopup="true"
+        :aria-pressed="idea.done"
+        @click="sheetOpen = true"
+      >
+        ⋯
+      </button>
     </div>
 
     <div v-if="confirmingDelete" class="confirm">
@@ -664,6 +738,20 @@ function confirmDelete(): void {
       </button>
       <button class="confirm__cancel" type="button" @click="cancelDelete">取消</button>
     </div>
+
+    <!--
+      窄屏动作单：长按或「更多操作」呼出，动作直接在本条上落地
+      （Teleport 到 body 由组件自己处理）。任一动作 / 遮罩 / Esc 后它都会
+      emit close，这里把 open 翻回去。
+    -->
+    <IdeaActionSheet
+      :open="sheetOpen"
+      :idea="idea"
+      @close="sheetOpen = false"
+      @toggle-done="onSheetToggleDone"
+      @edit-tags="onSheetEditTags"
+      @remove="onSheetRemove"
+    />
   </article>
 </template>
 
@@ -812,6 +900,15 @@ function confirmDelete(): void {
   line-height: 1;
 }
 
+/*
+ * 完成圆点：窄屏 meta 行里的完成态指示（纯展示，见模板注释）。
+ * 桌面默认不显示 —— 桌面有真的完成按钮，再画一个圆点是噪音；
+ * 窄屏的显示写在 ≤767px 的样式块里。
+ */
+.meta__done-dot {
+  display: none;
+}
+
 /* 编号：淡色圆底 + 普通数字（不用 ①②③ —— 一页有 101 条，带圈字符没一致的写法）。 */
 .meta__num {
   flex: none;
@@ -841,6 +938,14 @@ function confirmDelete(): void {
   color: var(--danger);
 }
 
+/*
+ * 「更多操作」触发钮：只服务窄屏（那边动作单是主入口，见模板注释）。
+ * 桌面上有全套可见/悬停控件，这颗钮不参与 —— 默认藏死，窄屏再按需显形。
+ */
+.meta__more {
+  display: none;
+}
+
 /* 标签 chips：常驻（有才显示）。 */
 .tags {
   display: flex;
@@ -861,6 +966,14 @@ function confirmDelete(): void {
   border-radius: 999px;
   background: var(--chip-bg);
   font-size: 10.5px;
+}
+
+/*
+ * 「+N」徽标：窄屏 chips 截断后多出来的枚数的折页（第三枚起整枚藏掉，
+ * 见 ≤767px 样式块）。桌面 chips 换行全展示，这个徽标不该出现。
+ */
+.chip--more {
+  display: none;
 }
 
 /* 请求在飞：按钮不可点，别让它看起来还能按。 */
@@ -948,13 +1061,114 @@ function confirmDelete(): void {
 }
 
 /*
- * 窄屏（≤767px）：点按目标不小于 32×32。
+ * 窄屏（≤767px）：条目不再是「一张卡片」，是一行。
  *
- * - 勾选框：原生复选框只有 13×13，手指根本点不中 ——
- *   窄屏上改成自绘的 32×32 方框（勾在中间），外观与其它输入控件一致。
- * - meta 行里的控件：字形保持小，用 min-width/min-height 撑开 hit area。
+ * 手机上列表是拿来快速翻的：卡片盒（边框/圆角/底色/阴影）全是留白噪音，
+ * 拆掉后条与条之间只剩一条底边；正文字号放大、不截断，整条读完；
+ * 低频动作（完成/标签/删除）全部收进长按动作单，meta 行只留状态与信息。
+ *
+ * 勾选框：原生复选框只有 13×13，手指根本点不中 ——
+ * 窄屏上改成自绘的 32×32 方框（勾在中间），外观与其它输入控件一致。
  */
 @media (max-width: 767px) {
+  /* 拆卡片盒：整宽一行，条间只用一条底边分隔（scroll-margin-top 沿用桌面值）。 */
+  .idea {
+    padding: 8px 0;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    /*
+     * 长按是条目的主手势：系统的文本选择（iOS 长按出放大镜/选择柄）与
+     * 触摸长按菜单（-webkit-touch-callout）会跟它抢，整个条目上压掉。
+     * 代价是阅读态不能划选复制正文，复制由动作单的「复制正文」承担；
+     * 编辑态的 textarea 不受影响 —— 可编辑元素的选字行为由编辑上下文
+     * 决定（user-select 的 auto/contain 语义），不继承这层 none。
+     */
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* 多选勾中的行：卡片盒没了，改拿底色标（行化后描边看不见，底色更醒目）。 */
+  .idea--selected {
+    background: var(--chip-bg);
+  }
+
+  /* 深链高亮的收尾色跟着底色走：行化后条目底是透明的。 */
+  @keyframes idea-highlight {
+    from {
+      background: var(--chip-bg);
+    }
+
+    to {
+      background: transparent;
+    }
+  }
+
+  /* 正文：手机上字号放大一档、读全文（桌面截 3 行是给扫视用的，窄屏是精读）。 */
+  .body {
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-line-clamp: none;
+    overflow: visible;
+  }
+
+  /* meta 行压成一条细信息行（高 ~20px；字号比桌面大一丁点保可读）。 */
+  .meta {
+    min-height: 20px;
+    font-size: 11px;
+  }
+
+  /*
+   * 桌面件收走：完成按钮、🏷🗑、删除确认条都从窄屏退场，
+   * 这些动作在窄屏全部从长按动作单走（可见控件只剩勾选框）。
+   */
+  .meta__done,
+  .meta__action,
+  .confirm {
+    display: none;
+  }
+
+  /* 完成圆点顶替完成按钮：只画状态，动作在动作单里。 */
+  .meta__done-dot {
+    display: inline-block;
+  }
+
+  /*
+   * chips 单行截断：只留前两枚，第三枚起整枚藏掉，
+   * 多出来的枚数折进「+N」徽标（窄屏不换行，一枚徽标兜底）。
+   */
+  .chip:nth-child(n+3):not(.chip--more) {
+    display: none;
+  }
+
+  .chip--more {
+    display: inline-block;
+  }
+
+  /*
+   * 「更多操作」触发钮：平时隐形 —— 整条长按才是主入口，一颗常驻的小钮
+   * 会把「按住条目」误教成「去点按钮」。但键盘 Tab 到它时必须显形
+   * （隐藏控件不得是唯一入口）；隐形态 pointer-events: none 接不住误触，
+   * 显形时还给 auto（与桌面悬停件同一套手法，见上面的桌面媒体查询）。
+   */
+  .meta__more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .idea:focus-within .meta__more {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 勾选框：32×32 自绘（命中面积；勾选中画一个粗对勾）。 */
   .select {
     appearance: none;
     -webkit-appearance: none;
@@ -974,15 +1188,6 @@ function confirmDelete(): void {
     border: solid var(--accent);
     border-width: 0 2px 2px 0;
     transform: rotate(45deg) translate(-1px, -1px);
-  }
-
-  .idea .meta__done,
-  .idea .meta__action {
-    min-width: 32px;
-    min-height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
   }
 }
 </style>

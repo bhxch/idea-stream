@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import type { Idea } from '../api/types';
 import type { SaveOutcome } from '../lib/save';
+import IdeaActionSheet from './IdeaActionSheet.vue';
 import MessageItem from './MessageItem.vue';
+
+/**
+ * showToast 整模块替换成假实现:真 ToastHost 的提示队列是模块级单例,
+ * 跨用例会串味(前一个用例弹的提示可能还没过期);假实现断言最直接。
+ */
+const { showToastMock } = vi.hoisted(() => ({ showToastMock: vi.fn() }));
+vi.mock('./ToastHost.vue', () => ({ showToast: showToastMock }));
 
 /** 一条想法。 */
 const idea: Idea = {
@@ -31,10 +39,29 @@ function mountItem(overrides: Record<string, unknown> = {}) {
   });
 }
 
+/**
+ * 动作单 Teleport 到 body，wrapper.find 够不到传送出去的 DOM；
+ * 动作项文案独占一行，按文案在 document 里找（与 IdeaActionSheet.spec 同一手法）。
+ */
+function findSheetAction(text: string): DOMWrapper<HTMLButtonElement> {
+  const el = [...document.querySelectorAll<HTMLButtonElement>('.idea-sheet__action')].find(
+    (button) => button.textContent?.trim() === text,
+  );
+  if (!el) throw new Error(`动作项不存在：${text}`);
+  return new DOMWrapper(el);
+}
+
+// 用例结束自动卸载：动作单是 Teleport 到 body 的，不卸载的话开着的那张
+// 单子会漏进后面用例的 document，「动作单开着吗」这类断言就被上一条污染。
+enableAutoUnmount(afterEach);
+
 describe('MessageItem', () => {
   // `window.confirm` 的替身别漏到别的用例去（每个用例都自己 mock 一次）。
   afterEach(() => {
     vi.restoreAllMocks();
+    // 长按用例开了假时钟：不还原会漏给别的用例（别人测试里真异步就全乱了）。
+    vi.useRealTimers();
+    showToastMock.mockClear();
   });
 
   it('请求在飞时禁用「标记完成」按钮', () => {
@@ -703,5 +730,80 @@ describe('MessageItem', () => {
 
     await wrapper.get('button.confirm__delete').trigger('click');
     expect(wrapper.emitted('delete')).toEqual([['idea-1']]);
+  });
+
+  // ── 移动端形态：完成圆点 / +N 徽标 / 长按动作单 ─────────────────────────
+
+  it('meta 行同时渲染桌面完成按钮与移动端完成圆点（可见性归 e2e）', () => {
+    // jsdom 不跑媒体查询：两个完成态控件都该在 DOM 里，谁可见由样式说了算。
+    const wrapper = mountItem({ idea: { ...idea, done: true } });
+
+    expect(wrapper.find('button.meta__done').exists()).toBe(true);
+    const dot = wrapper.get('span.meta__done-dot');
+    // 纯 span：圆点只画状态（aria-hidden，不进读屏树），
+    // 「切完成」的语义随「更多操作」动作单走 —— 完成态符号退化为纯显示。
+    expect(dot.element.tagName).toBe('SPAN');
+    expect(dot.attributes('aria-hidden')).toBe('true');
+    expect(dot.text()).toBe('●');
+  });
+
+  it('标签多于两枚时渲染 +N 徽标（多的折进徽标），不超过两枚没有', () => {
+    const three = mountItem({ idea: { ...idea, tags: ['甲', '乙', '丙'] } });
+    expect(three.get('.chip--more').text()).toBe('+1');
+
+    const four = mountItem({ idea: { ...idea, tags: ['甲', '乙', '丙', '丁'] } });
+    expect(four.get('.chip--more').text()).toBe('+2');
+
+    const two = mountItem({ idea: { ...idea, tags: ['甲', '乙'] } });
+    expect(two.find('.chip--more').exists()).toBe(false);
+  });
+
+  it('「更多操作」触发钮在 meta 行里，点击弹出动作单', async () => {
+    const wrapper = mountItem();
+    const more = wrapper.get('button.meta__more');
+
+    expect(more.attributes('aria-label')).toBe('更多操作');
+    expect(more.attributes('aria-haspopup')).toBe('true');
+    // 完成态语义随键盘路径挂在 aria-pressed 上（见模板注释）。
+    expect(more.attributes('aria-pressed')).toBe('false');
+
+    // 动作单 Teleport 到 body、开着才渲染。
+    expect(document.querySelector('.idea-sheet__overlay')).toBeNull();
+    await more.trigger('click');
+    expect(document.querySelector('.idea-sheet__overlay')).not.toBeNull();
+  });
+
+  it('长按条目弹出动作单；点「🗑 删除」直接发 delete 并提示「已进回收站」', async () => {
+    // 长按由 450ms 计时器驱动，真实等待会把测试拖慢，拨假时钟手动到点。
+    vi.useFakeTimers();
+    const wrapper = mountItem();
+
+    // touch 按住不动（useLongPress 只认 touch/pen）：450ms 到点动作单出现。
+    // 只带 pointerType 不带坐标：jsdom 的 PointerEvent 上 clientX 是继承来的
+    // 只读访问器，trigger 回填选项时会炸；坐标只有 pointermove 用到，这条路径用不着。
+    await wrapper.trigger('pointerdown', { pointerType: 'touch' });
+    vi.advanceTimersByTime(450);
+    await flushPromises();
+    expect(document.querySelector('.idea-sheet__overlay')).not.toBeNull();
+
+    // 动作单里的删除无二次确认（回收站可捞回）：直接冒 delete + 提示一声。
+    await findSheetAction('🗑 删除').trigger('click');
+    expect(wrapper.emitted('delete')).toEqual([['idea-1']]);
+    expect(showToastMock).toHaveBeenCalledWith('已进回收站');
+  });
+
+  it('动作单「🏷 编辑标签」→ 展开本条目的标签编辑器，动作单关掉', async () => {
+    const wrapper = mountItem();
+
+    await wrapper.get('button.meta__more').trigger('click');
+    expect(document.querySelector('.idea-sheet__overlay')).not.toBeNull();
+
+    await findSheetAction('🏷 编辑标签').trigger('click');
+    await flushPromises();
+
+    // 标签编辑器在条目上展开（复用桌面「🏷 标签」同一条 startTagEdit 路径）。
+    expect(wrapper.find('.idea__tag-editor').exists()).toBe(true);
+    // 动作单已关：断言 open 翻回 false —— DOM 摘除涉及出场过渡时机，归 e2e。
+    expect(wrapper.findComponent(IdeaActionSheet).props('open')).toBe(false);
   });
 });
