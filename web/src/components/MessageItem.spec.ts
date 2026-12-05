@@ -792,6 +792,25 @@ describe('MessageItem', () => {
     expect(showToastMock).toHaveBeenCalledWith('已进回收站');
   });
 
+  it('长按起点在标签 chips 上：系统选择放行，动作单不弹', async () => {
+    vi.useFakeTimers();
+    // 默认 idea 没有标签，挂一枚 —— chips 是豁免区的主角。
+    const wrapper = mountItem({ idea: { ...idea, tags: ['咖啡'] } });
+
+    // 起点在 chip 里（target 就是 chip 元素）：包装层放行、不进长按计时 ——
+    // 标签放开了文本选择（与电脑版一致），长按标签归系统的选中/复制。
+    await wrapper.find('.chip').trigger('pointerdown', { pointerType: 'touch' });
+    vi.advanceTimersByTime(450);
+    await flushPromises();
+    expect(document.querySelector('.idea-sheet__overlay')).toBeNull();
+
+    // 对照：同行其它区域的长按照常出单（豁免没有把整条手势废掉）。
+    await wrapper.trigger('pointerdown', { pointerType: 'touch' });
+    vi.advanceTimersByTime(450);
+    await flushPromises();
+    expect(document.querySelector('.idea-sheet__overlay')).not.toBeNull();
+  });
+
   it('动作单「🏷 编辑标签」→ 展开本条目的标签编辑器，动作单关掉', async () => {
     const wrapper = mountItem();
 

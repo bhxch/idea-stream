@@ -5,7 +5,9 @@
  * 2. 按住后带位移滑动 = 滚动手势 → 长按取消，动作单**不**出现
  *    （列表是拿来滚的，误弹一张全屏动作单比少弹一次糟得多）；
  * 3. 键盘路径：聚焦「更多操作」触发钮回车 → 动作单出现
- *    （隐藏控件不得是某操作的唯一入口，长按不能是打开它的唯一方式）。
+ *    （隐藏控件不得是某操作的唯一入口，长按不能是打开它的唯一方式）；
+ * 4. 长按起点落在标签 chips 上 → 动作单**不**出现 —— chips 放开了文本选择
+ *    （与电脑版一致，长按标签归系统的选中/复制），长按手势只管行内其它区域。
  *
  * ⚠️ 手势用 `dispatchEvent` 合成 PointerEvent（带 `pointerType: 'touch'`）：
  * `useLongPress` 只认 touch/pen，合成鼠标长按（默认 pointerType）不会触发。
@@ -130,4 +132,33 @@ test('键盘路径：聚焦「更多操作」钮回车，动作单出现', async
     sheetOf(page),
     '回车后动作单没有出现（键盘用户进不去动作单）',
   ).toBeVisible();
+});
+
+test('长按起点在标签 chips 上：动作单不出现（标签放开文本选择）', async ({
+  page,
+  seed,
+}) => {
+  const idea = await seed.idea('标签豁免探测想法', { tags: ['咖啡'] });
+  await page.goto('/');
+  const item = page.locator(`article[data-idea-id="${idea.id}"]`);
+  await expect(item, '种子想法没出现在列表里').toBeVisible();
+
+  // 按住不松，但起点在 chip 里：这里放开了文本选择（与电脑版一致），
+  // 长按归系统的选中/复制，动作单必须让路。
+  const chip = item.locator('.meta__tags .chip').first();
+  await chip.dispatchEvent('pointerdown', {
+    pointerType: 'touch',
+    pointerId: 1,
+    isPrimary: true,
+  });
+  await page.waitForTimeout(700);
+  await expect(
+    sheetOf(page),
+    '长按标签弹出了动作单（标签的选择被长按手势抢了）',
+  ).toHaveCount(0);
+
+  // 对照组：同行其它区域的长按照常出单 —— 证明上一条断言不是空转的。
+  await touch(item, 'pointerdown', { x: 180, y: 300 });
+  await page.waitForTimeout(700);
+  await expect(sheetOf(page), '对照组：长按没能呼出动作单').toBeVisible();
 });

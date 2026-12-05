@@ -188,6 +188,27 @@ const longPressHandlers = useLongPress({
   },
 });
 
+/*
+ * 标签 chips 上放开了文本选择（见 ≤767px 的样式豁免）：起点落在 chips 里的
+ * 按压不进长按计时 —— 否则系统的选择放大镜和动作单会在同一次长按里同时出现。
+ * contextmenu 同理放行，Android 长按标签的选择工具条才出得来。
+ * 行内其它区域的 long-press 不受影响。
+ */
+const pressStartedInTags = (e: Event): boolean =>
+  e.target instanceof Element && e.target.closest('.meta__tags') !== null;
+
+const rowLongPressHandlers = {
+  ...longPressHandlers,
+  onPointerdown: (e: PointerEvent) => {
+    if (pressStartedInTags(e)) return;
+    longPressHandlers.onPointerdown(e);
+  },
+  onContextmenu: (e: MouseEvent) => {
+    if (pressStartedInTags(e)) return;
+    longPressHandlers.onContextmenu(e);
+  },
+};
+
 /**
  * 某个字段的命中位置。
  *
@@ -608,7 +629,7 @@ function onSheetRemove(): void {
     class="idea"
     :class="{ 'idea--done': idea.done, 'idea--selected': selected, highlight }"
     :data-idea-id="idea.id"
-    v-bind="longPressHandlers"
+    v-bind="rowLongPressHandlers"
   >
     <!--
       长按手势绑在整条上（事件名是 on* 形式，v-bind 一把展开成 pointer/contextmenu 监听）：
@@ -1105,6 +1126,17 @@ function onSheetRemove(): void {
      */
     user-select: none;
     -webkit-touch-callout: none;
+  }
+
+  /*
+   * 标签 chips 是上面的豁免区：长按标签 = 原生选中复制（与电脑版一致），
+   * 手势边界由脚本侧的 pressStartedInTags 保证（起点在 chips 里的按压
+   * 不进长按计时，动作单不会跟选择放大镜抢）。
+   */
+  .meta__tags,
+  .meta__tags .chip {
+    user-select: text;
+    -webkit-touch-callout: default;
   }
 
   /* 多选勾中的行：卡片盒没了，改拿底色标（行化后描边看不见，底色更醒目）。 */
