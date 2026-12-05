@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useDropdown } from '../composables/useDropdown';
+import { useTheme, type ThemeSetting } from '../composables/useTheme';
 
 const emit = defineEmits<{
   /** 去项目管理页。 */
@@ -20,6 +21,21 @@ const root = ref<HTMLElement | null>(null);
  * 这段逻辑原先在三个组件里各抄了一份，收敛到 {@link useDropdown} 里。
  */
 const { open } = useDropdown(root);
+
+/**
+ * 主题四档(共用 useTheme 的模块级单例:这里改,页面上其它用主题的地方立刻同步)。
+ *
+ * 先例同 HomePage 直接用 useTagMode:一个菜单项的小偏好不值得再包一层。
+ */
+const { theme, setTheme } = useTheme();
+
+/** 主题四档的菜单文案(顺序即展示顺序;value 直接当 setTheme 的入参)。 */
+const THEME_OPTIONS: Array<{ value: ThemeSetting; label: string }> = [
+  { value: 'system', label: '跟随系统' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+  { value: 'amoled', label: 'AMOLED' },
+];
 
 /** 去项目管理页（顺手收起面板）。 */
 function goManageProjects(): void {
@@ -62,6 +78,23 @@ function goWebhooks(): void {
       <button class="more-menu__item" type="button" @click="goManageProjects">项目管理</button>
       <button class="more-menu__item" type="button" @click="goTrash">回收站</button>
       <button class="more-menu__item" type="button" @click="goWebhooks">Webhook</button>
+
+      <!--
+        主题区:点一项立即生效并**保持面板展开** —— 连续预览四档效果是真实需求
+        (点外部 / Esc 才收起,与 useDropdown 现行为一致,这里不加收起逻辑)。
+        当前档前缀 ✓(纯文本,不引图标库),与 useTheme 的当前选择互斥。
+      -->
+      <div class="more-menu__divider" aria-hidden="true"></div>
+      <div class="more-menu__heading">主题</div>
+      <button
+        v-for="option in THEME_OPTIONS"
+        :key="option.value"
+        class="more-menu__item"
+        type="button"
+        @click="setTheme(option.value)"
+      >
+        {{ theme === option.value ? '✓ ' : '' }}{{ option.label }}
+      </button>
     </div>
   </div>
 </template>
@@ -97,6 +130,19 @@ function goWebhooks(): void {
 
 .more-menu__item:hover {
   background: var(--chip-bg);
+}
+
+/* 主题区与导航区之间的一道分隔线(纯视觉,对辅助技术藏起来)。 */
+.more-menu__divider {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+/* 「主题」小标题:不可点,只是把下面四项归成一组。 */
+.more-menu__heading {
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /*

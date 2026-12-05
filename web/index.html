@@ -4,11 +4,39 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!--
-      主题色：跟页面背景一致（亮色 #f6f6f8 / 暗色 #15151a，见 styles/theme.css）。
+      主题色：跟页面背景一致（亮 #f6f6f8 / 暗 #15151a，见 styles/theme.css）。
       移动端浏览器用它画地址栏 —— 不给的话地址栏是默认色，跟页面顶上一截对不上。
+      主题有四档（跟随系统/浅色/深色/AMOLED）：跟随系统就是下面两条各带 media、
+      由系统挑一条生效；手动档时 useTheme / 下面的首帧脚本把 meta 收成对应单色
+      （浅 #f6f6f8 / 深 #15151a / AMOLED #000000）。
     -->
     <meta name="theme-color" content="#f6f6f8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#15151a" media="(prefers-color-scheme: dark)" />
+    <script>
+      // 首帧防错色闪烁：手动主题若等到 Vue 挂载才应用，深色用户会先看见一帧亮色。
+      // 这里抢在首帧绘制前把 localStorage 里的选择抄到 DOM。键与色值映射和
+      // useTheme.ts 是同一逻辑的两处实现（内联脚本 import 不了那边的常量），
+      // 改一处必须改两处，两边注释互指。
+      (function () {
+        try {
+          // 与 useTheme.ts 的 THEME_STORAGE_KEY 一致 —— 改一处改两处。
+          var saved = localStorage.getItem('idea.theme');
+          // 与 useTheme.ts 的 THEME_META_COLORS 一致 —— 改一处改两处。
+          var META_COLORS = { light: '#f6f6f8', dark: '#15151a', amoled: '#000000' };
+          if (saved === 'light' || saved === 'dark' || saved === 'amoled') {
+            document.documentElement.setAttribute('data-theme', saved);
+            var metas = document.querySelectorAll('meta[name="theme-color"]');
+            for (var i = 0; i < metas.length; i += 1) {
+              metas[i].removeAttribute('media');
+              metas[i].setAttribute('content', META_COLORS[saved]);
+            }
+          }
+          // 「跟随系统」（没存过 / 存了 system）不动 DOM，交给 CSS 的媒体查询。
+        } catch (error) {
+          // localStorage 不可用（无痕模式等）就跟随系统，别拦着页面加载。
+        }
+      })();
+    </script>
     <title>Idea 想法流</title>
   </head>
   <body>

@@ -1,8 +1,22 @@
 /*
- * 主题变量。
+ * 主题变量(四档:跟随系统 / 浅色 / 深色 / AMOLED)。
  *
- * 主题跟随系统：亮色是 :root 的默认值，暗色由 prefers-color-scheme 覆盖，
- * 不提供手动切换开关 —— 一次跟随，两端一致。
+ * 2026-12-05 推翻旧决定(「主题跟随系统,不提供手动切换开关」):
+ * 手机上要一档纯黑的 AMOLED —— OLED 屏纯黑不发光(省电、深夜里无辉光),
+ * 系统深色给不了纯黑;而且「跟随系统」本身也该是个可选项,
+ * 有人就想白天手动浅色、晚上手动深色。于是加 data-theme 手动档,
+ * 入口在主页 ⋯ 菜单(选择存 localStorage,键 idea.theme,见 composables/useTheme.ts)。
+ *
+ * 生效规则(html 上有没有 data-theme 由 useTheme / index.html 首帧脚本写):
+ *   1. :root                                       亮色(没选手动档时的默认);
+ *   2. @media dark :root:not([data-theme='light']) 系统暗色(手动选浅色要能压住它);
+ *   3. :root[data-theme='dark'|'amoled']           手动深色两档(值与 2 完全重复);
+ *   4. :root[data-theme='amoled']                  AMOLED 在 3 的基础上覆盖成纯黑。
+ *
+ * ⚠️ 暗色这套令牌出现在第 2、3 两块(CSS 变量没有「整组复用」的机制,
+ * 重复可接受):改暗色令牌时两处要一起改;AMOLED 的覆盖值只动第 4 块。
+ * (theme-color meta 的颜色另有独立的两份映射:useTheme.ts 的 THEME_META_COLORS
+ *  与 index.html 的首帧脚本,两边注释互指 —— meta 色与页面底色必须同步。)
  */
 :root {
   /*
@@ -36,7 +50,11 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  /*
+   * :not([data-theme='light'])：手动选了浅色时，系统的暗色偏好不能盖回去
+   * （手动档的语义就是「我说了算」，跟着系统走要靠「跟随系统」那档）。
+   */
+  :root:not([data-theme='light']) {
     /* 暗色主题下原生控件也走暗色（滚动条、焦点圈的系统色…）。 */
     color-scheme: dark;
     --bg: #15151a;
@@ -50,4 +68,36 @@
     --panel: #1c1c22;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   }
+}
+
+/*
+ * 手动深色两档:与上面媒体查询里那套暗色值**完全重复**(原因见文件头)。
+ * 在系统本来就暗的情况下,这两块与媒体查询的值相同,谁赢都一样;
+ * 系统是亮色时,这里靠属性选择器(权重与媒体查询块打平、但排在其后)赢下来。
+ */
+:root[data-theme='dark'],
+:root[data-theme='amoled'] {
+  color-scheme: dark;
+  --bg: #15151a;
+  --fg: #ececf1;
+  --muted: #9a9aa5;
+  --border: #2d2d36;
+  --accent: #6c9bff;
+  --accent-fg: #10131a;
+  --chip-bg: #26262e;
+  --danger: #ff6b6b;
+  --panel: #1c1c22;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/*
+ * AMOLED:纯黑档(黑得更彻底:OLED 上黑色像素不发光)。
+ * 面板/芯片/边框比暗色再压深一档,留一点点层次;其余令牌与暗色同值(继承上一块)。
+ */
+:root[data-theme='amoled'] {
+  --bg: #000000;
+  --panel: #0e0e12;
+  --chip-bg: #1a1a20;
+  --border: #26262c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
