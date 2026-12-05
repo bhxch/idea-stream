@@ -1133,6 +1133,8 @@ function onSheetRemove(): void {
 
   /* meta 行压成一条细信息行（高 ~20px；字号比桌面大一丁点保可读）。 */
   .meta {
+    /* 「更多操作」钮绝对定位在这里（脱流，32×32 不把薄行撑高，见下条）。 */
+    position: relative;
     min-height: 20px;
     font-size: 11px;
   }
@@ -1169,8 +1171,17 @@ function onSheetRemove(): void {
    * 会把「按住条目」误教成「去点按钮」。但键盘 Tab 到它时必须显形
    * （隐藏控件不得是唯一入口）；隐形态 pointer-events: none 接不住误触，
    * 显形时还给 auto（与桌面悬停件同一套手法，见上面的桌面媒体查询）。
+   *
+   * 绝对定位挂在行右端：32×32 的点按面积会把 ~20px 的薄 meta 行撑回 32px，
+   * opacity: 0 不脱流，两者不可兼得 —— 脱流才保得住薄行。代价是显形那一瞬
+   * 按钮悬在行右端、可能盖住时间文本：只有键盘聚焦时可见、焦点一走就隐形，
+   * 拿这点瞬时遮挡换常驻 20px 薄行，值。
    */
   .meta__more {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
     display: inline-flex;
     align-items: center;
     justify-content: center;
