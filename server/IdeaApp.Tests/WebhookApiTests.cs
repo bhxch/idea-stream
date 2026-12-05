@@ -39,11 +39,11 @@ public sealed class WebhookApiTests
             scope = "global",
             projectId = (string?)null,
             secret = "s3cret"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         Assert.False(root.GetProperty("enabled").GetBoolean());
@@ -78,11 +78,11 @@ public sealed class WebhookApiTests
             scope = "project",
             projectId,
             secret = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         Assert.True(root.GetProperty("enabled").GetBoolean());
@@ -110,11 +110,11 @@ public sealed class WebhookApiTests
             scope = "global",
             projectId = (string?)null,
             secret = "s3cret-value"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
@@ -145,14 +145,14 @@ public sealed class WebhookApiTests
         var projectBId = await CreateWebhookAsync(client, scope: "project", projectId: projectB);
 
         // 不带 projectId：只列全局作用域的 webhook。
-        var globals = await ReadWebhooksAsync(await client.GetAsync("/api/webhooks"));
+        var globals = await ReadWebhooksAsync(await client.GetAsync("/api/webhooks", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { globalId }, globals.Select(w => w.Id).ToArray());
 
         // 带 projectId：只列绑定到该项目的 webhook。
-        var forA = await ReadWebhooksAsync(await client.GetAsync($"/api/webhooks?projectId={projectA}"));
+        var forA = await ReadWebhooksAsync(await client.GetAsync($"/api/webhooks?projectId={projectA}", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { projectAId }, forA.Select(w => w.Id).ToArray());
 
-        var forB = await ReadWebhooksAsync(await client.GetAsync($"/api/webhooks?projectId={projectB}"));
+        var forB = await ReadWebhooksAsync(await client.GetAsync($"/api/webhooks?projectId={projectB}", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { projectBId }, forB.Select(w => w.Id).ToArray());
     }
 
@@ -162,11 +162,11 @@ public sealed class WebhookApiTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/webhooks/templates/telegram");
+        var response = await client.GetAsync("/api/webhooks/templates/telegram", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
@@ -209,7 +209,7 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created", "idea.exploded" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -230,11 +230,11 @@ public sealed class WebhookApiTests
         {
             enabled = false,
             events = new[] { "idea.updated" }
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         Assert.False(root.GetProperty("enabled").GetBoolean());
@@ -263,7 +263,7 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -298,7 +298,7 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -325,7 +325,7 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -353,7 +353,7 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -389,7 +389,7 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -428,7 +428,7 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -500,27 +500,27 @@ public sealed class WebhookApiTests
             scope = "global",
             projectId = (string?)null,
             secret = "first-secret"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
-        using var document = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await created.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var id = document.RootElement.GetProperty("id").GetString()!;
 
         // 传 null：密钥不变。
-        var keep = await client.PatchAsJsonAsync($"/api/webhooks/{id}", new { secret = (string?)null });
+        var keep = await client.PatchAsJsonAsync($"/api/webhooks/{id}", new { secret = (string?)null }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, keep.StatusCode);
         Assert.Equal("first-secret",
             QuerySingleString(factory.DatabasePath, "SELECT secret FROM webhook WHERE id = $id;", id));
 
         // 传空串：清空密钥。
-        var clear = await client.PatchAsJsonAsync($"/api/webhooks/{id}", new { secret = "" });
+        var clear = await client.PatchAsJsonAsync($"/api/webhooks/{id}", new { secret = "" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, clear.StatusCode);
         Assert.Null(QuerySingleString(factory.DatabasePath, "SELECT secret FROM webhook WHERE id = $id;", id));
 
-        var body = await clear.Content.ReadAsStringAsync();
+        var body = await clear.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         using var cleared = JsonDocument.Parse(body);
         Assert.False(cleared.RootElement.GetProperty("hasSecret").GetBoolean());
         Assert.DoesNotContain("first-secret", body, StringComparison.Ordinal);
@@ -532,7 +532,7 @@ public sealed class WebhookApiTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/webhooks/0198f0a1b2c3d4e5f60718293a4b5c6d");
+        var response = await client.GetAsync("/api/webhooks/0198f0a1b2c3d4e5f60718293a4b5c6d", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
@@ -548,7 +548,7 @@ public sealed class WebhookApiTests
 
         var id = await CreateWebhookAsync(client, scope: "global", projectId: null);
 
-        var response = await client.DeleteAsync($"/api/webhooks/{id}");
+        var response = await client.DeleteAsync($"/api/webhooks/{id}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
@@ -557,7 +557,7 @@ public sealed class WebhookApiTests
             "SELECT COUNT(*) FROM webhook WHERE id = $id;", id));
 
         // 再取就是 404。
-        var get = await client.GetAsync($"/api/webhooks/{id}");
+        var get = await client.GetAsync($"/api/webhooks/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
     }
 
@@ -585,7 +585,7 @@ public sealed class WebhookApiTests
             repository.ListEnabledFor(projectA).Select(w => w.Id).ToArray());
 
         // 把它打开：全局 + 该项目的都命中，别的不命中。
-        var enabled = await client.PatchAsJsonAsync($"/api/webhooks/{globalId}", new { enabled = true });
+        var enabled = await client.PatchAsJsonAsync($"/api/webhooks/{globalId}", new { enabled = true }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
 
         var forA = repository.ListEnabledFor(projectA).Select(w => w.Id).ToArray();
@@ -655,7 +655,7 @@ public sealed class WebhookApiTests
             var problem = await ReadProblemAsync(response);
             Assert.Equal("invalid_webhook_url", problem.GetProperty("code").GetString());
 
-            var body = await response.Content.ReadAsStringAsync();
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.DoesNotContain("example.com", body, StringComparison.Ordinal);
         }
     }
@@ -681,7 +681,7 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
@@ -737,18 +737,18 @@ public sealed class WebhookApiTests
             scope = "global",
             projectId = (string?)null,
             secret = "single-secret"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
-        using var document = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await created.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var id = document.RootElement.GetProperty("id").GetString()!;
 
-        var response = await client.GetAsync($"/api/webhooks/{id}?unmask=true");
+        var response = await client.GetAsync($"/api/webhooks/{id}?unmask=true", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         using var single = JsonDocument.Parse(body);
         var root = single.RootElement;
@@ -785,11 +785,11 @@ public sealed class WebhookApiTests
             url: "https://api.telegram.org/botXXXXXX:SECRET/sendMessage",
             headers: new Dictionary<string, string> { ["Authorization"] = "Bearer SECRET2" });
 
-        var response = await client.GetAsync("/api/webhooks");
+        var response = await client.GetAsync("/api/webhooks", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         using var document = JsonDocument.Parse(body);
         var item = document.RootElement.EnumerateArray().Single();
@@ -824,11 +824,11 @@ public sealed class WebhookApiTests
             url: "https://api.telegram.org/botXXXXXX:SECRET/sendMessage",
             headers: new Dictionary<string, string> { ["Authorization"] = "Bearer SECRET2" });
 
-        var response = await client.GetAsync("/api/webhooks?unmask=true");
+        var response = await client.GetAsync("/api/webhooks?unmask=true", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var item = document.RootElement.EnumerateArray().Single();
 
         Assert.Equal("https://api.telegram.org/botXXXXXX:SECRET/sendMessage",
@@ -851,11 +851,11 @@ public sealed class WebhookApiTests
             url: "https://api.telegram.org/botXXXXXX:SECRET/sendMessage",
             headers: new Dictionary<string, string> { ["Authorization"] = "Bearer SECRET2" });
 
-        var masked = await client.GetAsync($"/api/webhooks/{id}");
+        var masked = await client.GetAsync($"/api/webhooks/{id}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, masked.StatusCode);
 
-        var maskedBody = await masked.Content.ReadAsStringAsync();
+        var maskedBody = await masked.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         using (var document = JsonDocument.Parse(maskedBody))
         {
@@ -866,11 +866,11 @@ public sealed class WebhookApiTests
 
         Assert.DoesNotContain("SECRET", maskedBody, StringComparison.Ordinal);
 
-        var raw = await client.GetAsync($"/api/webhooks/{id}?unmask=true");
+        var raw = await client.GetAsync($"/api/webhooks/{id}?unmask=true", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, raw.StatusCode);
 
-        using var rawDocument = JsonDocument.Parse(await raw.Content.ReadAsStringAsync());
+        using var rawDocument = JsonDocument.Parse(await raw.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal("https://api.telegram.org/botXXXXXX:SECRET/sendMessage",
             rawDocument.RootElement.GetProperty("url").GetString());
         Assert.Equal("Bearer SECRET2",
@@ -894,11 +894,11 @@ public sealed class WebhookApiTests
             events = new[] { "idea.created" },
             scope = "global",
             projectId = (string?)null
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         using var document = JsonDocument.Parse(body);
         var item = document.RootElement;
@@ -928,11 +928,11 @@ public sealed class WebhookApiTests
             url: "https://api.telegram.org/botXXXXXX:SECRET/sendMessage",
             headers: new Dictionary<string, string> { ["Authorization"] = "Bearer SECRET2" });
 
-        var response = await client.PatchAsJsonAsync($"/api/webhooks/{id}", new { name = "改个名" });
+        var response = await client.PatchAsJsonAsync($"/api/webhooks/{id}", new { name = "改个名" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         using var document = JsonDocument.Parse(body);
         var item = document.RootElement;
@@ -962,11 +962,11 @@ public sealed class WebhookApiTests
             projectId: null,
             url: "https://api.telegram.org/botX/sendMessage");
 
-        var response = await client.GetAsync($"/api/webhooks/{id}");
+        var response = await client.GetAsync($"/api/webhooks/{id}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal("https://api.telegram.org/***/***",
             document.RootElement.GetProperty("url").GetString());

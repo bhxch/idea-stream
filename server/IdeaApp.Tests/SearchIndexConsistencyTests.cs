@@ -53,7 +53,7 @@ public sealed class SearchIndexConsistencyTests
 
         var id = await CreateIdeaAsync(client, "咖啡机滤芯");
 
-        var response = await client.PatchAsJsonAsync($"/api/ideas/{id}", new { content = "喝茶" });
+        var response = await client.PatchAsJsonAsync($"/api/ideas/{id}", new { content = "喝茶" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         Assert.Empty(MatchFts(factory.DatabasePath, "idea_fts", "\"咖 啡\""));
@@ -72,13 +72,13 @@ public sealed class SearchIndexConsistencyTests
         var id = await CreateIdeaAsync(client, "手冲记录");
         var rowId = RowIdOfIdea(factory.DatabasePath, id);
 
-        var set = await client.PutAsJsonAsync($"/api/ideas/{id}/tags", new { tags = new[] { "烘焙" } });
+        var set = await client.PutAsJsonAsync($"/api/ideas/{id}/tags", new { tags = new[] { "烘焙" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, set.StatusCode);
 
         Assert.Equal(new[] { rowId }, MatchFts(factory.DatabasePath, "idea_fts", "\"烘 焙\""));
 
         // 改回空：标签列被清空，搜不到了。
-        var cleared = await client.PutAsJsonAsync($"/api/ideas/{id}/tags", new { tags = Array.Empty<string>() });
+        var cleared = await client.PutAsJsonAsync($"/api/ideas/{id}/tags", new { tags = Array.Empty<string>() }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
 
         Assert.Empty(MatchFts(factory.DatabasePath, "idea_fts", "\"烘 焙\""));
@@ -114,7 +114,7 @@ public sealed class SearchIndexConsistencyTests
         Assert.Equal(expected, ReadFtsText(factory.DatabasePath, "idea_fts", rowId, "tags"));
 
         // 换标签的路径：用户给的顺序还是逆序，索引里存的仍然必须是排序版。
-        var set = await client.PutAsJsonAsync($"/api/ideas/{id}/tags", new { tags = new[] { "zebra", "Apple" } });
+        var set = await client.PutAsJsonAsync($"/api/ideas/{id}/tags", new { tags = new[] { "zebra", "Apple" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, set.StatusCode);
 
         Assert.Equal(expected, ReadFtsText(factory.DatabasePath, "idea_fts", rowId, "tags"));
@@ -138,7 +138,7 @@ public sealed class SearchIndexConsistencyTests
         var secondRowId = RowIdOfIdea(factory.DatabasePath, second);
 
         var merged = await client.PostAsJsonAsync(
-            "/api/ideas/merge", new { ids = new[] { first, second } });
+            "/api/ideas/merge", new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, merged.StatusCode);
 
         // 源想法的索引行没了。
@@ -162,7 +162,7 @@ public sealed class SearchIndexConsistencyTests
         var id = await CreateIdeaAsync(client, "咖啡机滤芯");
         var rowId = RowIdOfIdea(factory.DatabasePath, id);
 
-        var deleted = await client.DeleteAsync($"/api/ideas/{id}");
+        var deleted = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         Assert.Equal(1, CountFtsRow(factory.DatabasePath, "idea_fts", rowId));
@@ -194,7 +194,7 @@ public sealed class SearchIndexConsistencyTests
         // 想法正文里没有项目名，命中只能来自索引的项目名列。
         Assert.Equal(new[] { rowId }, MatchFts(factory.DatabasePath, "idea_fts", "\"旧 项 目\""));
 
-        var renamed = await client.PatchAsJsonAsync($"/api/projects/{projectId}", new { name = "新项目" });
+        var renamed = await client.PatchAsJsonAsync($"/api/projects/{projectId}", new { name = "新项目" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
 
         Assert.Empty(MatchFts(factory.DatabasePath, "idea_fts", "\"旧 项 目\""));
@@ -222,7 +222,7 @@ public sealed class SearchIndexConsistencyTests
         // 那样「旧稿」还在新想法的正文里，搜不到它就分不清是索引删干净了
         // 还是文本被搬走了。
         var merged = await client.PostAsJsonAsync(
-            "/api/ideas/merge", new { ids = new[] { old, other }, content = "合并结果" });
+            "/api/ideas/merge", new { ids = new[] { old, other }, content = "合并结果" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, merged.StatusCode);
 
         var fresh = await CreateIdeaAsync(client, "新稿内容");
@@ -262,7 +262,7 @@ public sealed class SearchIndexConsistencyTests
         // 删掉索引表：索引写会抛「no such table: idea_fts」。
         ExecuteSql(factory.DatabasePath, "DROP TABLE idea_fts;");
 
-        var response = await client.PostAsJsonAsync("/api/ideas", new { content = "咖啡机滤芯" });
+        var response = await client.PostAsJsonAsync("/api/ideas", new { content = "咖啡机滤芯" }, TestContext.Current.CancellationToken);
 
         // 索引写失败 → 整笔写入回滚 → 500（失败也有稳定的机器可读错误码）。
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
@@ -291,7 +291,7 @@ public sealed class SearchIndexConsistencyTests
 
         ExecuteSql(factory.DatabasePath, "DROP TABLE idea_fts;");
 
-        var merged = await client.PostAsJsonAsync("/api/ideas/merge", new { ids = new[] { first, second } });
+        var merged = await client.PostAsJsonAsync("/api/ideas/merge", new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.InternalServerError, merged.StatusCode);
         Assert.Equal("internal_error", await ReadProblemCodeAsync(merged));
@@ -359,7 +359,7 @@ public sealed class SearchIndexConsistencyTests
         var rowId = RowIdOfIdea(factory.DatabasePath, id);
 
         // 软删：行还在（也在索引里）。
-        var deleted = await client.DeleteAsync($"/api/ideas/{id}");
+        var deleted = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         // 前置断言：清理**之前**索引行确实在（不然「清理后查不到」是白成立的）。
@@ -403,7 +403,7 @@ public sealed class SearchIndexConsistencyTests
         var ideaRowId = RowIdOfIdea(factory.DatabasePath, ideaId);
 
         // 软删项目：项目与它下面的想法一起进回收站（索引行不动，还在索引里）。
-        var deleted = await client.DeleteAsync($"/api/projects/{projectId}");
+        var deleted = await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         // 前置断言：清理**之前**两条索引行都在（不然「清理后查不到」是白成立的）。

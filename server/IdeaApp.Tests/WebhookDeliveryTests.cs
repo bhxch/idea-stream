@@ -52,7 +52,7 @@ public sealed class WebhookDeliveryTests
 
         var webhookId = await CreateWebhookAsync(client, endpoint.Url, ["idea.created"]);
 
-        var created = await client.PostAsJsonAsync("/api/ideas", new { content = "投递正文" });
+        var created = await client.PostAsJsonAsync("/api/ideas", new { content = "投递正文" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
         await WaitForDeliveryAsync(client, webhookId, IsDelivered);
@@ -86,7 +86,7 @@ public sealed class WebhookDeliveryTests
             headers: new Dictionary<string, string> { ["X-Token"] = "value" },
             secret: "s3cret");
 
-        await client.PostAsJsonAsync("/api/ideas", new { content = "带签名的投递" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "带签名的投递" }, TestContext.Current.CancellationToken);
 
         await WaitForDeliveryAsync(client, webhookId, IsDelivered);
 
@@ -118,7 +118,7 @@ public sealed class WebhookDeliveryTests
 
         var webhookId = await CreateWebhookAsync(client, endpoint.Url, ["idea.created"]);
 
-        await client.PostAsJsonAsync("/api/ideas", new { content = "会失败的想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "会失败的想法" }, TestContext.Current.CancellationToken);
 
         var delivery = await WaitForDeliveryAsync(client, webhookId, IsFailed, TimeSpan.FromSeconds(90));
 
@@ -179,7 +179,7 @@ public sealed class WebhookDeliveryTests
 
         for (var i = 0; i < 8; i++)
         {
-            var created = await client.PostAsJsonAsync("/api/ideas", new { content = $"会失败的想法 {i}" });
+            var created = await client.PostAsJsonAsync("/api/ideas", new { content = $"会失败的想法 {i}" }, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         }
 
@@ -188,7 +188,7 @@ public sealed class WebhookDeliveryTests
         await failingEndpoint.WaitForRequestsAsync(8, TimeSpan.FromSeconds(30));
 
         // 等它们都进到退避里（收到响应到进退避之间有一小段）。
-        await Task.Delay(500);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
 
         // 现在来一条指向正常地址的投递。
         var ideaId = await CreateIdeaAsync(client, "会改的想法");
@@ -212,7 +212,7 @@ public sealed class WebhookDeliveryTests
 
         var webhookId = await CreateWebhookAsync(client, endpoint.Url, ["idea.created"]);
 
-        await client.PostAsJsonAsync("/api/ideas", new { content = "成功的想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "成功的想法" }, TestContext.Current.CancellationToken);
 
         var delivery = await WaitForDeliveryAsync(client, webhookId, IsDelivered);
 
@@ -246,7 +246,7 @@ public sealed class WebhookDeliveryTests
             ["idea.created"],
             bodyTemplate: """{"text":"旧模板 {{idea.content}}"}""");
 
-        await client.PostAsJsonAsync("/api/ideas", new { content = "第一条想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "第一条想法" }, TestContext.Current.CancellationToken);
 
         var first = await WaitForDeliveryAsync(client, webhookId, IsDelivered);
         var deliveryId = first.GetProperty("id").GetString()!;
@@ -257,7 +257,7 @@ public sealed class WebhookDeliveryTests
             new { bodyTemplate = """{"text":"新模板 {{idea.content}}"}""" });
         Assert.Equal(HttpStatusCode.OK, patched.StatusCode);
 
-        var retry = await client.PostAsync($"/api/webhooks/{webhookId}/deliveries/{deliveryId}/retry", null);
+        var retry = await client.PostAsync($"/api/webhooks/{webhookId}/deliveries/{deliveryId}/retry", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
 
         await endpoint.WaitForRequestsAsync(2, TimeSpan.FromSeconds(10));
@@ -317,17 +317,17 @@ public sealed class WebhookDeliveryTests
 
         var webhookId = await CreateWebhookAsync(client, endpoint.Url, ["idea.created"]);
 
-        await client.PostAsJsonAsync("/api/ideas", new { content = "会失败的想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "会失败的想法" }, TestContext.Current.CancellationToken);
 
         var failed = await WaitForDeliveryAsync(client, webhookId, IsFailed, TimeSpan.FromSeconds(20));
         Assert.False(string.IsNullOrEmpty(failed.GetProperty("lastError").GetString()));
         var deliveryId = failed.GetProperty("id").GetString()!;
 
-        var retry = await client.PostAsync($"/api/webhooks/{webhookId}/deliveries/{deliveryId}/retry", null);
+        var retry = await client.PostAsync($"/api/webhooks/{webhookId}/deliveries/{deliveryId}/retry", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
 
         // 响应里就是「投递中」+ 没有上次那个错误。
-        using var document = JsonDocument.Parse(await retry.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await retry.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal("pending", document.RootElement.GetProperty("status").GetString());
         Assert.Null(document.RootElement.GetProperty("lastError").GetString());
 
@@ -391,7 +391,7 @@ public sealed class WebhookDeliveryTests
         var fillerWebhookId = await CreateWebhookAsync(client, blockingEndpoint.Url, ["idea.updated"]);
 
         // 第 1 次投递失败 → 死信：failed + last_error。
-        await client.PostAsJsonAsync("/api/ideas", new { content = "会失败的想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "会失败的想法" }, TestContext.Current.CancellationToken);
 
         var failed = await WaitForDeliveryAsync(client, webhookId, IsFailed, TimeSpan.FromSeconds(20));
         var deliveryId = failed.GetProperty("id").GetString()!;
@@ -411,10 +411,10 @@ public sealed class WebhookDeliveryTests
 
         // 重投 → 排不进队列 → 503 + code=delivery_queue_full。
         var retry = await client.PostAsync(
-            $"/api/webhooks/{webhookId}/deliveries/{deliveryId}/retry", null);
+            $"/api/webhooks/{webhookId}/deliveries/{deliveryId}/retry", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, retry.StatusCode);
 
-        using var document = JsonDocument.Parse(await retry.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await retry.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal("delivery_queue_full", document.RootElement.GetProperty("code").GetString());
 
         // 那一行原封不动：还是 failed，last_error 还是原来那个，attempts 也没动。
@@ -471,7 +471,7 @@ public sealed class WebhookDeliveryTests
         FillDeliveryQueue(worker, filler);
 
         // 触发一次投递：队列满 → 排不上队。
-        await client.PostAsJsonAsync("/api/ideas", new { content = "排不上队的想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "排不上队的想法" }, TestContext.Current.CancellationToken);
 
         // 但这次投递**看得见**：投递记录里有一条 failed，原因写明「队列已满」。
         var delivery = await WaitForDeliveryAsync(client, webhookId, IsFailed, TimeSpan.FromSeconds(20));
@@ -508,7 +508,7 @@ public sealed class WebhookDeliveryTests
 
         var webhookId = await CreateWebhookAsync(client, endpoint.Url, ["idea.created"]);
 
-        await client.PostAsJsonAsync("/api/ideas", new { content = "会失败的想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "会失败的想法" }, TestContext.Current.CancellationToken);
 
         var failed = await WaitForDeliveryAsync(client, webhookId, IsFailed, TimeSpan.FromSeconds(20));
         var deliveryId = failed.GetProperty("id").GetString()!;
@@ -571,11 +571,11 @@ public sealed class WebhookDeliveryTests
 
         var webhookId = await CreateWebhookAsync(client, endpoint.Url, ["idea.created"]);
 
-        var created = await client.PostAsJsonAsync("/api/ideas", new { content = "并发投递的想法" });
+        var created = await client.PostAsJsonAsync("/api/ideas", new { content = "并发投递的想法" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
         // 等 worker 把第一次请求发出去（响应还卡着）：此刻投递在途。
-        await firstRequestArrived.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        await firstRequestArrived.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
         // 投递记录已经落库了（worker 先插记录、再发请求）。
         var record = Assert.Single(await ReadDeliveriesAsync(client, webhookId));
@@ -584,7 +584,7 @@ public sealed class WebhookDeliveryTests
         Assert.Equal(0, record.GetProperty("attempts").GetInt32());
 
         // 用户在「第一次投递还在途」的时候点了重投。
-        var retry = await client.PostAsync($"/api/webhooks/{webhookId}/deliveries/{deliveryId}/retry", null);
+        var retry = await client.PostAsync($"/api/webhooks/{webhookId}/deliveries/{deliveryId}/retry", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
 
         // 重投那条投递成功了：记录变成 attempts=1 / delivered。
@@ -637,7 +637,7 @@ public sealed class WebhookDeliveryTests
 
         var webhookId = await CreateWebhookAsync(client, endpoint.Url, ["idea.created"]);
 
-        await client.PostAsJsonAsync("/api/ideas", new { content = "唯一性检查的想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "唯一性检查的想法" }, TestContext.Current.CancellationToken);
 
         var delivery = await WaitForDeliveryAsync(client, webhookId, IsDelivered);
         var eventId = delivery.GetProperty("eventId").GetString()!;
@@ -668,7 +668,7 @@ public sealed class WebhookDeliveryTests
         var updated = await PatchJsonAsync(client, $"/api/ideas/{ideaId}", new { content = "改过的正文" });
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
 
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         Assert.Single(endpoint.Requests);
         Assert.Single(await ReadDeliveriesAsync(client, webhookId));
@@ -685,9 +685,9 @@ public sealed class WebhookDeliveryTests
         // 全局作用域的 webhook 创建时默认禁用。
         var webhookId = await CreateWebhookAsync(client, endpoint.Url, ["idea.created"], enabled: false);
 
-        await client.PostAsJsonAsync("/api/ideas", new { content = "不该被投递的想法" });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "不该被投递的想法" }, TestContext.Current.CancellationToken);
 
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         Assert.Empty(endpoint.Requests);
         Assert.Empty(await ReadDeliveriesAsync(client, webhookId));
@@ -708,14 +708,14 @@ public sealed class WebhookDeliveryTests
             client, endpoint.Url, ["idea.created"], scope: "project", projectId: projectA);
 
         // 项目 B 的想法：这个 webhook 收不到。
-        await client.PostAsJsonAsync("/api/ideas", new { content = "B 的想法", projectId = projectB });
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await client.PostAsJsonAsync("/api/ideas", new { content = "B 的想法", projectId = projectB }, TestContext.Current.CancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         Assert.Empty(endpoint.Requests);
         Assert.Empty(await ReadDeliveriesAsync(client, webhookId));
 
         // 项目 A 的想法：收得到。
-        await client.PostAsJsonAsync("/api/ideas", new { content = "A 的想法", projectId = projectA });
+        await client.PostAsJsonAsync("/api/ideas", new { content = "A 的想法", projectId = projectA }, TestContext.Current.CancellationToken);
 
         await WaitForDeliveryAsync(client, webhookId, IsDelivered);
 
@@ -750,7 +750,7 @@ public sealed class WebhookDeliveryTests
             bodyTemplate: """{"text":"[{{project}}] {{event}}"}""");
 
         var created = await client.PostAsJsonAsync(
-            "/api/ideas", new { content = "A 的想法", projectId });
+            "/api/ideas", new { content = "A 的想法", projectId }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
         await WaitForDeliveryAsync(client, webhookId, IsDelivered);
@@ -790,11 +790,11 @@ public sealed class WebhookDeliveryTests
         // 项目A下建三条想法：删项目时会被连带删掉，各发一条 idea.deleted。
         foreach (var content in new[] { "想法1", "想法2", "想法3" })
         {
-            var created = await client.PostAsJsonAsync("/api/ideas", new { content, projectId });
+            var created = await client.PostAsJsonAsync("/api/ideas", new { content, projectId }, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         }
 
-        var deleted = await client.DeleteAsync($"/api/projects/{projectId}");
+        var deleted = await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         // 只有 project.deleted 那 1 条：等它落地，再等它稳定下来确认没有后来者。
@@ -839,11 +839,11 @@ public sealed class WebhookDeliveryTests
         // 项目A下建三条想法：删项目时会被连带删掉，各发一条 idea.deleted。
         foreach (var content in new[] { "想法1", "想法2", "想法3" })
         {
-            var created = await client.PostAsJsonAsync("/api/ideas", new { content, projectId });
+            var created = await client.PostAsJsonAsync("/api/ideas", new { content, projectId }, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         }
 
-        var deleted = await client.DeleteAsync($"/api/projects/{projectId}");
+        var deleted = await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         var deliveries = await WaitForSettledDeliveriesAsync(client, projectWebhookId, 1);
@@ -882,11 +882,11 @@ public sealed class WebhookDeliveryTests
             client, projectEndpoint.Url, ["idea.deleted"], scope: "project", projectId: projectId);
 
         var created = await client.PostAsJsonAsync(
-            "/api/ideas", new { content = "单独删的想法", projectId });
+            "/api/ideas", new { content = "单独删的想法", projectId }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var ideaId = await ReadIdAsync(created);
 
-        var deleted = await client.DeleteAsync($"/api/ideas/{ideaId}");
+        var deleted = await client.DeleteAsync($"/api/ideas/{ideaId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         // 两条都照收。
@@ -930,7 +930,7 @@ public sealed class WebhookDeliveryTests
             client, endpoint.Url, ["project.deleted", "project.updated"],
             scope: "project", projectId: projectId);
 
-        var deleted = await client.DeleteAsync($"/api/projects/{projectId}");
+        var deleted = await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         // 删除阶段：只有 project.deleted 那 1 条（连带的 idea.deleted 被规则挡掉）。
@@ -939,7 +939,7 @@ public sealed class WebhookDeliveryTests
         Assert.Equal("project.deleted", afterDelete[0].GetProperty("eventType").GetString());
 
         // 恢复项目 → 发 project.updated（changed = ["deletedAt"]）。
-        var restored = await client.PostAsync($"/api/projects/{projectId}/restore", null);
+        var restored = await client.PostAsync($"/api/projects/{projectId}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
 
         await WaitForDeliveryAsync(client, webhookId, IsDelivered);
@@ -986,22 +986,22 @@ public sealed class WebhookDeliveryTests
             client, globalEndpoint.Url, ["idea.restored"]);
 
         var created = await client.PostAsJsonAsync(
-            "/api/ideas", new { content = "会被连带删掉的想法", projectId });
+            "/api/ideas", new { content = "会被连带删掉的想法", projectId }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var ideaId = await ReadIdAsync(created);
 
         // 删项目：想法被连带软删（同一个 deleted_at）。
-        var deleted = await client.DeleteAsync($"/api/projects/{projectId}");
+        var deleted = await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         // 单独恢复这条想法：项目仍在回收站里。
-        var restored = await client.PostAsync($"/api/ideas/{ideaId}/restore", null);
+        var restored = await client.PostAsync($"/api/ideas/{ideaId}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
 
         // 恢复确实生效了（想法回到活跃列表）：免得断言「没收到」是因为根本没恢复。
-        var active = await client.GetAsync($"/api/ideas?projectId={projectId}");
+        var active = await client.GetAsync($"/api/ideas?projectId={projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, active.StatusCode);
-        using (var activeDocument = JsonDocument.Parse(await active.Content.ReadAsStringAsync()))
+        using (var activeDocument = JsonDocument.Parse(await active.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)))
         {
             Assert.Contains(
                 activeDocument.RootElement.EnumerateArray(),
@@ -1009,7 +1009,7 @@ public sealed class WebhookDeliveryTests
         }
 
         // 所属项目还在回收站里 → 整条事件被跳过，两个作用域都收不到。
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Empty(projectEndpoint.Requests);
         Assert.Empty(globalEndpoint.Requests);
@@ -1030,7 +1030,7 @@ public sealed class WebhookDeliveryTests
         await CreateWebhookAsync(client, endpoint.Url, ["idea.created"]);
 
         var stopwatch = Stopwatch.StartNew();
-        var created = await client.PostAsJsonAsync("/api/ideas", new { content = "慢目标的想法" });
+        var created = await client.PostAsJsonAsync("/api/ideas", new { content = "慢目标的想法" }, TestContext.Current.CancellationToken);
         stopwatch.Stop();
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -1051,11 +1051,11 @@ public sealed class WebhookDeliveryTests
         var webhookId = await CreateWebhookAsync(client, "https://example.com/hook", ["idea.created"]);
 
         var response = await client.PostAsync(
-            $"/api/webhooks/{webhookId}/deliveries/0198f0a1b2c3d4e5f60718293a4b5c6d/retry", null);
+            $"/api/webhooks/{webhookId}/deliveries/0198f0a1b2c3d4e5f60718293a4b5c6d/retry", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal("delivery_not_found", document.RootElement.GetProperty("code").GetString());
     }
 

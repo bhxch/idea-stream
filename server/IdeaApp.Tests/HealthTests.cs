@@ -13,9 +13,9 @@ public class HealthTests
     {
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
-        var resp = await client.GetAsync("/api/health");
+        var resp = await client.GetAsync("/api/health", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        var body = await resp.Content.ReadAsStringAsync();
+        var body = await resp.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
         Assert.Equal(JsonValueKind.Object, root.ValueKind);
@@ -36,7 +36,7 @@ public class HealthTests
         using var client = factory.CreateClient();
 
         // 触发宿主启动，确保组合根的注册已经生效。
-        using var response = await client.GetAsync("/api/health");
+        using var response = await client.GetAsync("/api/health", TestContext.Current.CancellationToken);
         Assert.True(response.IsSuccessStatusCode);
 
         var jsonOptions = factory.Services

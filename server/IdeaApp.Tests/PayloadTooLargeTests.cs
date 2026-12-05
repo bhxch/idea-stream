@@ -61,7 +61,7 @@ public sealed class PayloadTooLargeTests
             new StringContent(
                 new string('x', BodyLimitBytes * 4),
                 Encoding.UTF8,
-                "application/json"));
+                "application/json"), TestContext.Current.CancellationToken);
 
         _output.WriteLine("状态码: {0}", (int)response.StatusCode);
         _output.WriteLine(
@@ -72,7 +72,7 @@ public sealed class PayloadTooLargeTests
                     .Concat(response.Content.Headers)
                     .Select(h => $"{h.Key}: {string.Join(",", h.Value)}")));
         _output.WriteLine("Content-Type: {0}", response.Content.Headers.ContentType?.ToString() ?? "(无)");
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         _output.WriteLine("响应体: [{0}]", body);
 
         // 413。

@@ -35,8 +35,8 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "要删的项目");
         var projectIdea = await CreateIdeaAsync(client, "项目里的想法", projectId);
 
-        await client.DeleteAsync($"/api/ideas/{inboxIdea}");
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/ideas/{inboxIdea}", TestContext.Current.CancellationToken);
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         var entries = await ReadTrashAsync(client);
 
@@ -62,8 +62,8 @@ public sealed class TrashTests
         var kept = await CreateIdeaAsync(client, "留在项目里的想法", projectId);
         var deletedEarlier = await CreateIdeaAsync(client, "先前单独删掉的想法", projectId);
 
-        await client.DeleteAsync($"/api/ideas/{deletedEarlier}");
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/ideas/{deletedEarlier}", TestContext.Current.CancellationToken);
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         var entries = await ReadTrashAsync(client);
 
@@ -86,8 +86,8 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "项目");
         var ideaId = await CreateIdeaAsync(client, "想法", projectId);
 
-        await client.DeleteAsync($"/api/ideas/{ideaId}");
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/ideas/{ideaId}", TestContext.Current.CancellationToken);
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         var entries = await ReadTrashAsync(client);
 
@@ -108,10 +108,10 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "项目");
         var ideaId = await CreateIdeaAsync(client, "想法", projectId);
 
-        await client.DeleteAsync($"/api/ideas/{ideaId}");
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/ideas/{ideaId}", TestContext.Current.CancellationToken);
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
-        var response = await client.PostAsync($"/api/projects/{projectId}/restore", null);
+        var response = await client.PostAsync($"/api/projects/{projectId}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // 项目回来了，但它下面被单独删掉的想法没有复活：仍在回收站顶层。
@@ -131,14 +131,14 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "项目");
         var ideaId = await CreateIdeaAsync(client, "想法", projectId);
 
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         // 删项目时它下面的想法跟着进了回收站。
         var container = Assert.Single(await ReadTrashAsync(client));
         Assert.Equal("project", container.Kind);
         Assert.Equal(new[] { ideaId }, container.IdeaIds);
 
-        var response = await client.PostAsync($"/api/projects/{projectId}/restore", null);
+        var response = await client.PostAsync($"/api/projects/{projectId}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // 容器消失，想法回到正常列表。
@@ -159,7 +159,7 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "项目");
         var ideaId = await CreateIdeaAsync(client, "想法", projectId);
 
-        var response = await client.DeleteAsync($"/api/projects/{projectId}");
+        var response = await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         // 想法跟着进回收站：不在正常列表里了。
@@ -191,7 +191,7 @@ public sealed class TrashTests
 
         publisher.Clear();
 
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         // 项目一条 + 它下面的想法各一条。
         Assert.Equal(3, publisher.Events.Count);
@@ -222,11 +222,11 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "项目");
         var ideaId = await CreateIdeaAsync(client, "想法", projectId);
 
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         publisher.Clear();
 
-        var response = await client.PostAsync($"/api/projects/{projectId}/restore", null);
+        var response = await client.PostAsync($"/api/projects/{projectId}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         Assert.Equal(2, publisher.Events.Count);
@@ -252,9 +252,9 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "项目");
         var ideaId = await CreateIdeaAsync(client, "想法", projectId);
 
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
-        var response = await client.PostAsync($"/api/ideas/{ideaId}/restore", null);
+        var response = await client.PostAsync($"/api/ideas/{ideaId}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // 想法活了，项目还在回收站里。
@@ -281,13 +281,13 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "项目");
         var ideaId = await CreateIdeaAsync(client, "想法", projectId);
 
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         // 想法随项目进了回收站，挂在容器条目下。
         var container = Assert.Single(await ReadTrashAsync(client));
         Assert.Equal(new[] { ideaId }, container.IdeaIds);
 
-        var response = await client.PostAsync($"/api/ideas/{ideaId}/restore", null);
+        var response = await client.PostAsync($"/api/ideas/{ideaId}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // 恢复有可见效果：它从容器里消失了（容器还在，项目还在回收站里）。
@@ -322,7 +322,7 @@ public sealed class TrashTests
         var projectId = await CreateProjectAsync(client, "项目");
         var ideaId = await CreateIdeaAsync(client, "想法", projectId);
 
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         var projectDeletedAt = QuerySingleString(factory.DatabasePath,
             "SELECT deleted_at FROM project WHERE id = $id;", projectId);
@@ -331,7 +331,7 @@ public sealed class TrashTests
 
         publisher.Clear();
 
-        var again = await client.DeleteAsync($"/api/projects/{projectId}");
+        var again = await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
 
         // 状态没变。
@@ -344,7 +344,7 @@ public sealed class TrashTests
         Assert.Empty(publisher.Events);
 
         // 不变量没被破坏：恢复项目时想法跟着回来。
-        var restored = await client.PostAsync($"/api/projects/{projectId}/restore", null);
+        var restored = await client.PostAsync($"/api/projects/{projectId}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
         Assert.Equal(new[] { ideaId }, await ReadIdeaIdsAsync(client));
     }
@@ -358,7 +358,7 @@ public sealed class TrashTests
 
         var ideaId = await CreateIdeaAsync(client, "活着的想法");
 
-        var response = await client.PostAsync($"/api/ideas/{ideaId}/restore", null);
+        var response = await client.PostAsync($"/api/ideas/{ideaId}/restore", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -375,7 +375,7 @@ public sealed class TrashTests
 
         var projectId = await CreateProjectAsync(client, "活着的项目");
 
-        var response = await client.PostAsync($"/api/projects/{projectId}/restore", null);
+        var response = await client.PostAsync($"/api/projects/{projectId}/restore", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -410,7 +410,7 @@ public sealed class TrashTests
         using var client = factory.CreateClient();
 
         var ideaId = await CreateIdeaAsync(client, "过期的想法");
-        await client.DeleteAsync($"/api/ideas/{ideaId}");
+        await client.DeleteAsync($"/api/ideas/{ideaId}", TestContext.Current.CancellationToken);
 
         // 直接改库，把删除时刻挪到 39 天前（保留期 30 天）。
         SetDeletedAt(factory.DatabasePath, "idea", ideaId, DateTimeOffset.UtcNow.AddDays(-39));
@@ -432,7 +432,7 @@ public sealed class TrashTests
         using var client = factory.CreateClient();
 
         var ideaId = await CreateIdeaAsync(client, "还在保留期内的想法");
-        await client.DeleteAsync($"/api/ideas/{ideaId}");
+        await client.DeleteAsync($"/api/ideas/{ideaId}", TestContext.Current.CancellationToken);
 
         // 29 天前：还在保留期内。
         SetDeletedAt(factory.DatabasePath, "idea", ideaId, DateTimeOffset.UtcNow.AddDays(-29));
@@ -460,7 +460,7 @@ public sealed class TrashTests
         var ideaId = await CreateIdeaAsync(client, "过期项目的想法", projectId);
         var webhookId = InsertWebhook(factory.DatabasePath, projectId);
 
-        await client.DeleteAsync($"/api/projects/{projectId}");
+        await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
 
         // 容器项目过期了（39 天前）；它下面的想法是随项目一起进回收站的。
         SetDeletedAt(factory.DatabasePath, "project", projectId, DateTimeOffset.UtcNow.AddDays(-39));
@@ -488,7 +488,7 @@ public sealed class TrashTests
         using var client = factory.CreateClient();
 
         var ideaId = await CreateIdeaAsync(client, "过期的想法");
-        await client.DeleteAsync($"/api/ideas/{ideaId}");
+        await client.DeleteAsync($"/api/ideas/{ideaId}", TestContext.Current.CancellationToken);
 
         SetDeletedAt(factory.DatabasePath, "idea", ideaId, DateTimeOffset.UtcNow.AddDays(-39));
 
@@ -513,8 +513,8 @@ public sealed class TrashTests
         var recent = await CreateIdeaAsync(client, "两小时前删的想法");
         var old = await CreateIdeaAsync(client, "两天前删的想法");
 
-        await client.DeleteAsync($"/api/ideas/{recent}");
-        await client.DeleteAsync($"/api/ideas/{old}");
+        await client.DeleteAsync($"/api/ideas/{recent}", TestContext.Current.CancellationToken);
+        await client.DeleteAsync($"/api/ideas/{old}", TestContext.Current.CancellationToken);
 
         SetDeletedAt(factory.DatabasePath, "idea", recent, DateTimeOffset.UtcNow.AddHours(-2));
         SetDeletedAt(factory.DatabasePath, "idea", old, DateTimeOffset.UtcNow.AddDays(-2));
@@ -564,7 +564,7 @@ public sealed class TrashTests
         using var client = factory.CreateClient();
 
         var ideaId = await CreateIdeaAsync(client, "过期的想法");
-        await client.DeleteAsync($"/api/ideas/{ideaId}");
+        await client.DeleteAsync($"/api/ideas/{ideaId}", TestContext.Current.CancellationToken);
 
         SetDeletedAt(factory.DatabasePath, "idea", ideaId, DateTimeOffset.UtcNow.AddDays(-39));
 

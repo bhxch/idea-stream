@@ -36,12 +36,12 @@ public sealed class UnmatchedApiPathTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/api/nonexistent");
+        using var response = await client.GetAsync("/api/nonexistent", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         // 关键：不能是前端页面。
         Assert.DoesNotContain("<!DOCTYPE html>", body, StringComparison.OrdinalIgnoreCase);
@@ -61,11 +61,11 @@ public sealed class UnmatchedApiPathTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/api/health");
+        using var response = await client.GetAsync("/api/health", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal("ok", document.RootElement.GetProperty("status").GetString());
     }
@@ -80,12 +80,12 @@ public sealed class UnmatchedApiPathTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/api/webhooks/no-such-webhook");
+        using var response = await client.GetAsync("/api/webhooks/no-such-webhook", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal("webhook_not_found", document.RootElement.GetProperty("code").GetString());
     }
@@ -102,13 +102,13 @@ public sealed class UnmatchedApiPathTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/projects");
+        using var response = await client.GetAsync("/projects", TestContext.Current.CancellationToken);
 
         var mediaType = response.Content.Headers.ContentType?.MediaType;
 
         if (mediaType == "application/problem+json")
         {
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
             var code = document.RootElement.TryGetProperty("code", out var value)
                 ? value.GetString()

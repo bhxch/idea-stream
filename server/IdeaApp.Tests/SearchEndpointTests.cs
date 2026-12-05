@@ -38,7 +38,7 @@ public sealed class SearchEndpointTests
 
         var id = await CreateIdeaAsync(client, "咖啡机滤芯");
 
-        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=咖啡"));
+        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=咖啡", TestContext.Current.CancellationToken));
 
         Assert.Equal(new[] { id }, ids);
     }
@@ -56,9 +56,9 @@ public sealed class SearchEndpointTests
         var id = await CreateIdeaAsync(client, "咖啡的水温");
 
         // 想法确实在库里（不然下面的「搜不到」说明不了任何问题）。
-        Assert.Equal(new[] { id }, await ReadIdsAsync(await client.GetAsync("/api/ideas")));
+        Assert.Equal(new[] { id }, await ReadIdsAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken)));
 
-        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=咖啡水温"));
+        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=咖啡水温", TestContext.Current.CancellationToken));
 
         Assert.Empty(ids);
     }
@@ -72,7 +72,7 @@ public sealed class SearchEndpointTests
 
         var id = await CreateIdeaAsync(client, "Weather today");
 
-        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=weather"));
+        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=weather", TestContext.Current.CancellationToken));
 
         Assert.Equal(new[] { id }, ids);
     }
@@ -86,8 +86,8 @@ public sealed class SearchEndpointTests
 
         var id = await CreateIdeaAsync(client, "hello");
 
-        Assert.Equal(new[] { id }, await ReadIdsAsync(await client.GetAsync("/api/ideas?q=hello")));
-        Assert.Empty(await ReadIdsAsync(await client.GetAsync("/api/ideas?q=hel")));
+        Assert.Equal(new[] { id }, await ReadIdsAsync(await client.GetAsync("/api/ideas?q=hello", TestContext.Current.CancellationToken)));
+        Assert.Empty(await ReadIdsAsync(await client.GetAsync("/api/ideas?q=hel", TestContext.Current.CancellationToken)));
     }
 
     /// <summary>标签名也在索引里：标签叫「咖啡」的想法搜得到。</summary>
@@ -99,10 +99,10 @@ public sealed class SearchEndpointTests
 
         var id = await CreateIdeaAsync(client, "完全无关的正文", tags: new[] { "咖啡" });
 
-        var response = await client.GetAsync("/api/ideas?q=咖啡");
+        var response = await client.GetAsync("/api/ideas?q=咖啡", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         var idea = document.RootElement[0];
         Assert.Equal(id, idea.GetProperty("id").GetString());
@@ -124,10 +124,10 @@ public sealed class SearchEndpointTests
         var projectId = await CreateProjectAsync(client, "工作复盘");
         var id = await CreateIdeaAsync(client, "完全无关的正文", projectId: projectId);
 
-        var response = await client.GetAsync("/api/ideas?q=工作复盘");
+        var response = await client.GetAsync("/api/ideas?q=工作复盘", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         var idea = document.RootElement[0];
         Assert.Equal(id, idea.GetProperty("id").GetString());
@@ -148,7 +148,7 @@ public sealed class SearchEndpointTests
 
         var id = await CreateIdeaAsync(client, "咖啡中间隔着一段与查询完全无关的文字水温");
 
-        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=咖啡 水温"));
+        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=咖啡 水温", TestContext.Current.CancellationToken));
 
         Assert.Equal(new[] { id }, ids);
     }
@@ -165,10 +165,10 @@ public sealed class SearchEndpointTests
         var first = await CreateIdeaAsync(client, "第一条");
         var second = await CreateIdeaAsync(client, "第二条");
 
-        var response = await client.GetAsync("/api/ideas?q=...");
+        var response = await client.GetAsync("/api/ideas?q=...", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         var ids = document.RootElement.EnumerateArray()
             .Select(element => element.GetProperty("id").GetString()!)
@@ -192,7 +192,7 @@ public sealed class SearchEndpointTests
         var first = await CreateIdeaAsync(client, "第一条");
         var second = await CreateIdeaAsync(client, "第二条");
 
-        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=%20%20"));
+        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas?q=%20%20", TestContext.Current.CancellationToken));
 
         Assert.Equal(new[] { first, second }, ids);
     }
@@ -210,7 +210,7 @@ public sealed class SearchEndpointTests
             ids.Add(await CreateIdeaAsync(client, $"第{i + 1}条"));
         }
 
-        var page = await ReadIdsAsync(await client.GetAsync("/api/ideas?limit=2"));
+        var page = await ReadIdsAsync(await client.GetAsync("/api/ideas?limit=2", TestContext.Current.CancellationToken));
 
         // 最新两条：第 4、5 条（id 单调递增，创建顺序即列表顺序）。
         Assert.Equal(new[] { ids[3], ids[4] }, page);
@@ -229,8 +229,8 @@ public sealed class SearchEndpointTests
             ids.Add(await CreateIdeaAsync(client, $"第{i + 1}条"));
         }
 
-        var newest = await ReadIdsAsync(await client.GetAsync("/api/ideas?limit=2"));
-        var older = await ReadIdsAsync(await client.GetAsync("/api/ideas?limit=2&offset=2"));
+        var newest = await ReadIdsAsync(await client.GetAsync("/api/ideas?limit=2", TestContext.Current.CancellationToken));
+        var older = await ReadIdsAsync(await client.GetAsync("/api/ideas?limit=2&offset=2", TestContext.Current.CancellationToken));
 
         // 第 3、4 新（第 3 新 = ids[2]，第 4 新 = ids[1]），仍是升序。
         Assert.Equal(new[] { ids[1], ids[2] }, older);
@@ -253,13 +253,13 @@ public sealed class SearchEndpointTests
         await CreateIdeaAsync(client, "第三条");
 
         // 不给 limit：命中数超过单次返回上限 → 400。
-        var tooMany = await client.GetAsync("/api/ideas");
+        var tooMany = await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
         Assert.Equal("too_many_ideas",
             (await ReadProblemAsync(tooMany)).GetProperty("code").GetString());
 
         // 给了 limit：正常返回那一页。
-        var page = await ReadIdsAsync(await client.GetAsync("/api/ideas?limit=2"));
+        var page = await ReadIdsAsync(await client.GetAsync("/api/ideas?limit=2", TestContext.Current.CancellationToken));
         Assert.Equal(2, page.Length);
     }
 
@@ -288,7 +288,7 @@ public sealed class SearchEndpointTests
         // 这条测试对它想守的顺序就不敏感了。
         await CreateIdeaAsync(client, "没有标签的");
 
-        var page = await ReadIdsAsync(await client.GetAsync("/api/ideas?tags=咖啡&limit=2"));
+        var page = await ReadIdsAsync(await client.GetAsync("/api/ideas?tags=咖啡&limit=2", TestContext.Current.CancellationToken));
 
         // 过滤后剩 [t1, t2, t3]，取最新 2 条 → [t2, t3]（页内仍是升序）。
         Assert.Equal(new[] { tagged[1], tagged[2] }, page);
@@ -303,10 +303,10 @@ public sealed class SearchEndpointTests
 
         await CreateIdeaAsync(client, "咖啡机滤芯");
 
-        var response = await client.GetAsync("/api/ideas?q=咖啡");
+        var response = await client.GetAsync("/api/ideas?q=咖啡", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         var idea = document.RootElement[0];
         var match = idea.GetProperty("matches")[0];
@@ -329,10 +329,10 @@ public sealed class SearchEndpointTests
 
         await CreateIdeaAsync(client, "咖啡机滤芯");
 
-        var response = await client.GetAsync("/api/ideas");
+        var response = await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         // matches 与 trashed 都得省掉：
         // 少了任何一个的属性级 JsonIgnore，响应就会多出那个键 ——
@@ -350,7 +350,7 @@ public sealed class SearchEndpointTests
 
         foreach (var query in new[] { "limit=0", "limit=100000", "offset=-1" })
         {
-            var response = await client.GetAsync($"/api/ideas?{query}");
+            var response = await client.GetAsync($"/api/ideas?{query}", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Equal("invalid_pagination",
@@ -365,7 +365,7 @@ public sealed class SearchEndpointTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/ideas?offset=10");
+        var response = await client.GetAsync("/api/ideas?offset=10", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid_pagination",
@@ -385,7 +385,7 @@ public sealed class SearchEndpointTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/ideas?limit=abc&status=bogus");
+        var response = await client.GetAsync("/api/ideas?limit=abc&status=bogus", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid_pagination",
@@ -411,7 +411,7 @@ public sealed class SearchEndpointTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/ideas?limit=abc");
+        var response = await client.GetAsync("/api/ideas?limit=abc", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -429,7 +429,7 @@ public sealed class SearchEndpointTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/ideas?offset=abc");
+        var response = await client.GetAsync("/api/ideas?offset=abc", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -452,10 +452,10 @@ public sealed class SearchEndpointTests
         var ideaId = await CreateIdeaAsync(
             client, "咖啡机滤芯", projectId: projectId, tags: new[] { "烘焙" });
 
-        var response = await client.GetAsync("/api/search?q=咖啡");
+        var response = await client.GetAsync("/api/search?q=咖啡", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         // query 回显：agent 拿到的响应里能看见自己搜的是什么。
@@ -501,7 +501,7 @@ public sealed class SearchEndpointTests
         var inProject = await CreateIdeaAsync(
             client, "今天天气不错", projectId: await CreateProjectAsync(client, "咖啡项目"));
 
-        var ids = await ReadIdeaIdsAsync(await client.GetAsync("/api/search?q=咖啡"));
+        var ids = await ReadIdeaIdsAsync(await client.GetAsync("/api/search?q=咖啡", TestContext.Current.CancellationToken));
 
         Assert.Equal(new[] { inContent, inProject }, ids);
     }
@@ -522,7 +522,7 @@ public sealed class SearchEndpointTests
         var projectId = await CreateProjectAsync(client, "工作复盘");
         var id = await CreateIdeaAsync(client, "咖啡机滤芯", projectId: projectId, tags: new[] { "烘焙" });
 
-        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡"));
+        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡", TestContext.Current.CancellationToken));
 
         var item = Assert.Single(root.GetProperty("ideas").GetProperty("items").EnumerateArray(),
             idea => idea.GetProperty("id").GetString() == id);
@@ -573,7 +573,7 @@ public sealed class SearchEndpointTests
 
         var id = await CreateIdeaAsync(client, "咖啡机滤芯");
 
-        var response = await client.GetAsync("/api/search?q=咖啡");
+        var response = await client.GetAsync("/api/search?q=咖啡", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var ids = await ReadIdeaIdsAsync(response);
@@ -592,7 +592,7 @@ public sealed class SearchEndpointTests
         var projectId = await CreateProjectAsync(client, "工作");
         await CreateIdeaAsync(client, "一条想法", projectId: projectId, tags: new[] { "烘焙" });
 
-        var byProject = await ReadSearchAsync(await client.GetAsync("/api/search?q=工作"));
+        var byProject = await ReadSearchAsync(await client.GetAsync("/api/search?q=工作", TestContext.Current.CancellationToken));
         var projectNames = byProject.GetProperty("projects").GetProperty("items")
             .EnumerateArray()
             .Select(item => item.GetProperty("name").GetString())
@@ -600,7 +600,7 @@ public sealed class SearchEndpointTests
 
         Assert.Contains("工作", projectNames);
 
-        var byTag = await ReadSearchAsync(await client.GetAsync("/api/search?q=烘焙"));
+        var byTag = await ReadSearchAsync(await client.GetAsync("/api/search?q=烘焙", TestContext.Current.CancellationToken));
         var tagNames = byTag.GetProperty("tags").GetProperty("items")
             .EnumerateArray()
             .Select(item => item.GetProperty("name").GetString())
@@ -620,10 +620,10 @@ public sealed class SearchEndpointTests
 
         var id = await CreateIdeaAsync(client, "咖啡机滤芯");
 
-        var deleted = await client.DeleteAsync($"/api/ideas/{id}");
+        var deleted = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
-        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡"));
+        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡", TestContext.Current.CancellationToken));
         var item = root.GetProperty("ideas").GetProperty("items")[0];
 
         Assert.Equal(id, item.GetProperty("id").GetString());
@@ -641,10 +641,10 @@ public sealed class SearchEndpointTests
 
         var id = await CreateIdeaAsync(client, "咖啡机滤芯");
 
-        var deleted = await client.DeleteAsync($"/api/ideas/{id}");
+        var deleted = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
-        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡&includeTrash=false"));
+        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡&includeTrash=false", TestContext.Current.CancellationToken));
 
         Assert.Empty(root.GetProperty("ideas").GetProperty("items").EnumerateArray());
     }
@@ -666,7 +666,7 @@ public sealed class SearchEndpointTests
         await CreateProjectAsync(client, "咖啡甲");
         await CreateProjectAsync(client, "咖啡乙");
 
-        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡&limit=1&offset=1"));
+        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡&limit=1&offset=1", TestContext.Current.CancellationToken));
 
         foreach (var group in new[] { "ideas", "projects", "tags" })
         {
@@ -708,7 +708,7 @@ public sealed class SearchEndpointTests
             client, "今天天气不错", projectId: await CreateProjectAsync(client, "咖啡项目"));
 
         // 先取全量：bm25 的顺序就是「最相关 → 最不相关」。
-        var full = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡&limit=10"));
+        var full = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡&limit=10", TestContext.Current.CancellationToken));
         var ordered = ReadGroupIds(full, "ideas");
 
         Assert.Equal(2, ordered.Length);
@@ -718,7 +718,7 @@ public sealed class SearchEndpointTests
         for (var offset = 0; offset < ordered.Length; offset++)
         {
             var page = await ReadSearchAsync(
-                await client.GetAsync($"/api/search?q=咖啡&limit=1&offset={offset}"));
+                await client.GetAsync($"/api/search?q=咖啡&limit=1&offset={offset}", TestContext.Current.CancellationToken));
 
             var ids = ReadGroupIds(page, "ideas");
 
@@ -743,11 +743,11 @@ public sealed class SearchEndpointTests
 
         var projectId = await CreateProjectAsync(client, "咖啡项目");
 
-        var deleted = await client.DeleteAsync($"/api/projects/{projectId}");
+        var deleted = await client.DeleteAsync($"/api/projects/{projectId}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         // 默认（含回收站）：软删的项目在 projects 组里，并标 trashed。
-        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡"));
+        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=咖啡", TestContext.Current.CancellationToken));
         var projects = root.GetProperty("projects").GetProperty("items").EnumerateArray().ToArray();
 
         var item = Assert.Single(projects, project =>
@@ -757,7 +757,7 @@ public sealed class SearchEndpointTests
 
         // includeTrash=false：不在。
         var excluded = await ReadSearchAsync(
-            await client.GetAsync("/api/search?q=咖啡&includeTrash=false"));
+            await client.GetAsync("/api/search?q=咖啡&includeTrash=false", TestContext.Current.CancellationToken));
 
         Assert.Empty(excluded.GetProperty("projects").GetProperty("items").EnumerateArray());
     }
@@ -779,10 +779,10 @@ public sealed class SearchEndpointTests
         var live = await CreateIdeaAsync(client, "活着的想法", tags: new[] { "烘焙" });
         var dead = await CreateIdeaAsync(client, "删掉的想法", tags: new[] { "烘焙" });
 
-        var deleted = await client.DeleteAsync($"/api/ideas/{dead}");
+        var deleted = await client.DeleteAsync($"/api/ideas/{dead}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
-        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=烘焙"));
+        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=烘焙", TestContext.Current.CancellationToken));
 
         var tag = Assert.Single(root.GetProperty("tags").GetProperty("items").EnumerateArray());
 
@@ -792,10 +792,10 @@ public sealed class SearchEndpointTests
         Assert.Equal(1, tag.GetProperty("count").GetInt32());
 
         // 口径与 GET /api/tags 一致：那边报的是同一个数。
-        var tags = await client.GetAsync("/api/tags");
+        var tags = await client.GetAsync("/api/tags", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, tags.StatusCode);
 
-        using var document = JsonDocument.Parse(await tags.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await tags.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var listed = Assert.Single(document.RootElement.EnumerateArray(), item =>
             item.GetProperty("name").GetString() == "烘焙");
 
@@ -803,7 +803,7 @@ public sealed class SearchEndpointTests
 
         // includeTrash=true 也不变：它是「这个标签现在被用着多少次」。
         var withTrash = await ReadSearchAsync(
-            await client.GetAsync("/api/search?q=烘焙&includeTrash=true"));
+            await client.GetAsync("/api/search?q=烘焙&includeTrash=true", TestContext.Current.CancellationToken));
 
         Assert.Equal(1, withTrash.GetProperty("tags").GetProperty("items")[0]
             .GetProperty("count").GetInt32());
@@ -829,7 +829,7 @@ public sealed class SearchEndpointTests
 
         foreach (var url in new[] { "/api/search", "/api/search?q=", "/api/search?q=%20%20" })
         {
-            var response = await client.GetAsync(url);
+            var response = await client.GetAsync(url, TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Equal("invalid_search_query",
@@ -848,7 +848,7 @@ public sealed class SearchEndpointTests
 
         foreach (var query in new[] { "limit=0", "limit=101" })
         {
-            var response = await client.GetAsync($"/api/search?q=咖啡&{query}");
+            var response = await client.GetAsync($"/api/search?q=咖啡&{query}", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Equal("invalid_pagination",
@@ -873,7 +873,7 @@ public sealed class SearchEndpointTests
         var first = await CreateIdeaAsync(client, "第一条");
         var second = await CreateIdeaAsync(client, "第二条");
 
-        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=..."));
+        var root = await ReadSearchAsync(await client.GetAsync("/api/search?q=...", TestContext.Current.CancellationToken));
 
         var ids = root.GetProperty("ideas").GetProperty("items")
             .EnumerateArray()

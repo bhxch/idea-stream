@@ -311,7 +311,7 @@ public sealed class SseTests
         using var client = factory.CreateClient();
 
         // ResponseHeadersRead：SSE 是长连接，把响应体读完会一直等到超时。
-        using var response = await client.GetAsync("/api/events", HttpCompletionOption.ResponseHeadersRead);
+        using var response = await client.GetAsync("/api/events", HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);

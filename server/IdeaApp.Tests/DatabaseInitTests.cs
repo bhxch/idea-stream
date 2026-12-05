@@ -132,7 +132,7 @@ public sealed class DatabaseInitTests : IDisposable
         using var client = factory.CreateClient();
 
         // 触发宿主启动（组合根里的 Initialize 会在启动路径上跑）。
-        var response = await client.GetAsync("/api/health");
+        var response = await client.GetAsync("/api/health", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         Assert.True(File.Exists(factory.DatabasePath), $"临时库应当建在 {factory.DatabasePath}");

@@ -28,11 +28,11 @@ public sealed class OpenApiDocumentTests
         using var client = factory.CreateClient();
 
         // 触发宿主启动：文档要等端点进 ApiExplorer 之后才有内容。
-        using var response = await client.GetAsync("/api/health");
+        using var response = await client.GetAsync("/api/health", TestContext.Current.CancellationToken);
         Assert.True(response.IsSuccessStatusCode);
 
-        var current = await OpenApiExporter.GenerateJsonAsync(factory.Services);
-        var committed = await File.ReadAllTextAsync(CommittedDocumentPath());
+        var current = await OpenApiExporter.GenerateJsonAsync(factory.Services, TestContext.Current.CancellationToken);
+        var committed = await File.ReadAllTextAsync(CommittedDocumentPath(), TestContext.Current.CancellationToken);
 
         using var currentDocument = JsonDocument.Parse(current);
         using var committedDocument = JsonDocument.Parse(committed);
@@ -50,7 +50,7 @@ public sealed class OpenApiDocumentTests
     [Fact]
     public async Task Committed_document_is_not_an_empty_shell()
     {
-        var committed = await File.ReadAllTextAsync(CommittedDocumentPath());
+        var committed = await File.ReadAllTextAsync(CommittedDocumentPath(), TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(committed);
 
         var paths = document.RootElement.GetProperty("paths");
@@ -75,7 +75,7 @@ public sealed class OpenApiDocumentTests
     [Fact]
     public async Task Committed_document_declares_error_responses()
     {
-        var committed = await File.ReadAllTextAsync(CommittedDocumentPath());
+        var committed = await File.ReadAllTextAsync(CommittedDocumentPath(), TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(committed);
 
         var statuses = DeclaredStatusCodes(document.RootElement);
@@ -94,7 +94,7 @@ public sealed class OpenApiDocumentTests
     [Fact]
     public async Task ProblemDetails_schema_documents_the_code_extension()
     {
-        var committed = await File.ReadAllTextAsync(CommittedDocumentPath());
+        var committed = await File.ReadAllTextAsync(CommittedDocumentPath(), TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(committed);
 
         var schema = document.RootElement
@@ -163,7 +163,7 @@ public sealed class OpenApiDocumentTests
     [Fact]
     public async Task Committed_document_declares_event_schemas()
     {
-        var committed = await File.ReadAllTextAsync(CommittedDocumentPath());
+        var committed = await File.ReadAllTextAsync(CommittedDocumentPath(), TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(committed);
 
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
@@ -240,7 +240,7 @@ public sealed class OpenApiDocumentTests
     [Fact]
     public async Task The_committed_contract_has_no_idea_title_property()
     {
-        var committed = await File.ReadAllTextAsync(CommittedDocumentPath());
+        var committed = await File.ReadAllTextAsync(CommittedDocumentPath(), TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(committed);
 
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
@@ -458,7 +458,7 @@ public sealed class OpenApiDocumentTests
     [Fact]
     public async Task Only_endpoints_with_a_request_body_declare_415()
     {
-        var committed = await File.ReadAllTextAsync(CommittedDocumentPath());
+        var committed = await File.ReadAllTextAsync(CommittedDocumentPath(), TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(committed);
 
         foreach (var path in document.RootElement.GetProperty("paths").EnumerateObject())

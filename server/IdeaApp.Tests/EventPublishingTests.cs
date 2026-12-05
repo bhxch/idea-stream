@@ -32,7 +32,7 @@ public sealed class EventPublishingTests
         {
             content = "第一条想法",
             tags = new[] { "灵感" }
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
@@ -75,7 +75,7 @@ public sealed class EventPublishingTests
         using var client = factory.CreateClient();
 
         var projectId = await ReadIdAsync(
-            await client.PostAsJsonAsync("/api/projects", new { name = "带快照的项目" }));
+            await client.PostAsJsonAsync("/api/projects", new { name = "带快照的项目" }, TestContext.Current.CancellationToken));
 
         // 准备阶段（建项目）的事件不算。
         publisher.Clear();
@@ -83,9 +83,9 @@ public sealed class EventPublishingTests
         var ideaId = await CreateIdeaAsync(client, "第一条", projectId: projectId);
 
         await PatchJsonAsync(client, $"/api/ideas/{ideaId}", new { content = "改过的正文" });
-        await client.PutAsJsonAsync($"/api/ideas/{ideaId}/tags", new { tags = new[] { "标签" } });
-        await client.PostAsJsonAsync($"/api/ideas/{ideaId}/complete", new { done = true });
-        await client.DeleteAsync($"/api/ideas/{ideaId}");
+        await client.PutAsJsonAsync($"/api/ideas/{ideaId}/tags", new { tags = new[] { "标签" } }, TestContext.Current.CancellationToken);
+        await client.PostAsJsonAsync($"/api/ideas/{ideaId}/complete", new { done = true }, TestContext.Current.CancellationToken);
+        await client.DeleteAsync($"/api/ideas/{ideaId}", TestContext.Current.CancellationToken);
 
         Assert.Equal(5, publisher.Events.Count);
 
@@ -138,7 +138,7 @@ public sealed class EventPublishingTests
         publisher.Clear();
 
         var response = await client.PutAsJsonAsync($"/api/ideas/{id}/tags",
-            new { tags = new[] { "甲", "乙" } });
+            new { tags = new[] { "甲", "乙" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var evt = Assert.Single(publisher.Events);
@@ -164,7 +164,7 @@ public sealed class EventPublishingTests
 
         publisher.Clear();
 
-        var response = await client.PostAsJsonAsync($"/api/ideas/{id}/complete", new { done = true });
+        var response = await client.PostAsJsonAsync($"/api/ideas/{id}/complete", new { done = true }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var evt = Assert.Single(publisher.Events);
@@ -188,7 +188,7 @@ public sealed class EventPublishingTests
 
         publisher.Clear();
 
-        var response = await client.DeleteAsync($"/api/ideas/{id}");
+        var response = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         var evt = Assert.Single(publisher.Events);
@@ -207,12 +207,12 @@ public sealed class EventPublishingTests
 
         var id = await CreateIdeaAsync(client, "正文");
 
-        await client.DeleteAsync($"/api/ideas/{id}");
+        await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
 
         // 只关心恢复这一步发的事件。
         publisher.Clear();
 
-        var response = await client.PostAsync($"/api/ideas/{id}/restore", content: null);
+        var response = await client.PostAsync($"/api/ideas/{id}/restore", content: null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var evt = Assert.Single(publisher.Events);
@@ -234,7 +234,7 @@ public sealed class EventPublishingTests
 
         publisher.Clear();
 
-        var response = await client.PostAsJsonAsync("/api/ideas/merge", new { ids = new[] { first, second } });
+        var response = await client.PostAsJsonAsync("/api/ideas/merge", new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var mergedId = await ReadIdAsync(response);
@@ -259,7 +259,7 @@ public sealed class EventPublishingTests
         using var factory = new TestAppFactory(publisher: publisher);
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/projects", new { name = "新项目" });
+        var response = await client.PostAsJsonAsync("/api/projects", new { name = "新项目" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         var createdId = await ReadIdAsync(response);
@@ -284,7 +284,7 @@ public sealed class EventPublishingTests
         using var factory = new TestAppFactory(publisher: publisher);
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/projects", new { name = "旧名字" });
+        var response = await client.PostAsJsonAsync("/api/projects", new { name = "旧名字" }, TestContext.Current.CancellationToken);
         var id = await ReadIdAsync(response);
 
         publisher.Clear();
@@ -312,12 +312,12 @@ public sealed class EventPublishingTests
         using var factory = new TestAppFactory(publisher: publisher);
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/projects", new { name = "要删的项目" });
+        var response = await client.PostAsJsonAsync("/api/projects", new { name = "要删的项目" }, TestContext.Current.CancellationToken);
         var id = await ReadIdAsync(response);
 
         publisher.Clear();
 
-        var deleted = await client.DeleteAsync($"/api/projects/{id}");
+        var deleted = await client.DeleteAsync($"/api/projects/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         var evt = Assert.Single(publisher.Events);
@@ -345,7 +345,7 @@ public sealed class EventPublishingTests
         publisher.Clear();
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/complete",
-            new { ids = new[] { first, second }, done = true });
+            new { ids = new[] { first, second }, done = true }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         Assert.Equal(2, publisher.Events.Count);
@@ -371,7 +371,7 @@ public sealed class EventPublishingTests
         publisher.Clear();
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/tags",
-            new { ids = new[] { first, second }, tags = new[] { "批量" } });
+            new { ids = new[] { first, second }, tags = new[] { "批量" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         Assert.Equal(2, publisher.Events.Count);
@@ -396,7 +396,7 @@ public sealed class EventPublishingTests
         publisher.Clear();
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/delete",
-            new { ids = new[] { first, second } });
+            new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         Assert.Equal(2, publisher.Events.Count);
@@ -419,12 +419,12 @@ public sealed class EventPublishingTests
         using var factory = new TestAppFactory(publisher: publisher);
         using var client = factory.CreateClient();
 
-        var first = await ReadIdAsync(await client.PostAsJsonAsync("/api/projects", new { name = "第一个" }));
-        var second = await ReadIdAsync(await client.PostAsJsonAsync("/api/projects", new { name = "第二个" }));
+        var first = await ReadIdAsync(await client.PostAsJsonAsync("/api/projects", new { name = "第一个" }, TestContext.Current.CancellationToken));
+        var second = await ReadIdAsync(await client.PostAsJsonAsync("/api/projects", new { name = "第二个" }, TestContext.Current.CancellationToken));
 
         publisher.Clear();
 
-        var response = await client.PostAsJsonAsync("/api/projects/reorder", new { ids = new[] { second, first } });
+        var response = await client.PostAsJsonAsync("/api/projects/reorder", new { ids = new[] { second, first } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         Assert.All(publisher.Events, evt =>
@@ -488,7 +488,7 @@ public sealed class EventPublishingTests
             "CREATE TRIGGER poison_commit AFTER INSERT ON idea BEGIN " +
             "INSERT INTO commit_guard(idea_id) VALUES('00000000000000000000000000000000'); END;");
 
-        var response = await client.PostAsJsonAsync("/api/ideas/merge", new { ids = new[] { first, second } });
+        var response = await client.PostAsJsonAsync("/api/ideas/merge", new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
 
@@ -497,10 +497,10 @@ public sealed class EventPublishingTests
 
         // 回滚是真的回滚了：两条源想法都还在（第一条的硬删也被撤销），
         // 也没有留下合并结果。
-        var listed = await client.GetAsync("/api/ideas");
+        var listed = await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
 
-        using var document = JsonDocument.Parse(await listed.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await listed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var ids = document.RootElement.EnumerateArray()
             .Select(element => element.GetProperty("id").GetString()!)
             .ToArray();

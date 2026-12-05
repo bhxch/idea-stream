@@ -31,7 +31,7 @@ public sealed class BulkAndMergeTests
         InsertIdea(factory.DatabasePath, second, "第二条");
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/complete",
-            new { ids = new[] { first, second }, done = true });
+            new { ids = new[] { first, second }, done = true }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -54,14 +54,14 @@ public sealed class BulkAndMergeTests
 
         // 默认追加（并集）。
         var appended = await client.PostAsJsonAsync("/api/ideas/bulk/tags",
-            new { ids = new[] { id }, tags = new[] { "b" } });
+            new { ids = new[] { id }, tags = new[] { "b" } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, appended.StatusCode);
         Assert.Equal(new[] { "a", "b" }, Assert.Single(await ReadIdeasAsync(appended)).Tags);
 
         // replace: true → 覆盖成给定的标签集。
         var replaced = await client.PostAsJsonAsync("/api/ideas/bulk/tags",
-            new { ids = new[] { id }, tags = new[] { "c" }, replace = true });
+            new { ids = new[] { id }, tags = new[] { "c" }, replace = true }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
         Assert.Equal(new[] { "c" }, Assert.Single(await ReadIdeasAsync(replaced)).Tags);
@@ -77,7 +77,7 @@ public sealed class BulkAndMergeTests
         var second = await CreateIdeaAsync(client, "第二条");
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/delete",
-            new { ids = new[] { first, second } });
+            new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
 
         // 批量删除是 POST（动作），不是 DELETE：spec §13.5 里「删除返回 204」
         // 只适用于 HTTP 方法 DELETE，批量与合并一样返回 200 + 受影响实体的数组。
@@ -87,7 +87,7 @@ public sealed class BulkAndMergeTests
         Assert.Equal(new[] { first, second }, deleted.Select(idea => idea.Id).ToArray());
 
         // 列表里没有了。
-        Assert.Empty(await ReadIdeasAsync(await client.GetAsync("/api/ideas")));
+        Assert.Empty(await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken)));
 
         // 软删（不是硬删）：行还在，只是 deleted_at 非空。
         foreach (var id in new[] { first, second })
@@ -114,7 +114,7 @@ public sealed class BulkAndMergeTests
 
         // 中间夹一个不存在的 id：处理掉两条有效的，不报错。
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/complete",
-            new { ids = new[] { first, MissingId, second }, done = true });
+            new { ids = new[] { first, MissingId, second }, done = true }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -134,7 +134,7 @@ public sealed class BulkAndMergeTests
         var second = await CreateIdeaAsync(client, "第二条");
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/tags",
-            new { ids = new[] { first, MissingId, second }, tags = new[] { "x" } });
+            new { ids = new[] { first, MissingId, second }, tags = new[] { "x" } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -157,7 +157,7 @@ public sealed class BulkAndMergeTests
         var second = await CreateIdeaAsync(client, "第二条");
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/delete",
-            new { ids = new[] { first, MissingId, second } });
+            new { ids = new[] { first, MissingId, second } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -166,7 +166,7 @@ public sealed class BulkAndMergeTests
         Assert.Equal(new[] { first, second }, deleted.Select(idea => idea.Id).ToArray());
 
         // 两条有效的都进回收站了。
-        Assert.Empty(await ReadIdeasAsync(await client.GetAsync("/api/ideas")));
+        Assert.Empty(await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken)));
 
         foreach (var id in new[] { first, second })
         {
@@ -197,7 +197,7 @@ public sealed class BulkAndMergeTests
         var id = await CreateIdeaAsync(client, "先删掉的一条");
 
         // 单条删除：进回收站。
-        var single = await client.DeleteAsync($"/api/ideas/{id}");
+        var single = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, single.StatusCode);
 
         var deletedAt = QuerySingleString(factory.DatabasePath,
@@ -208,7 +208,7 @@ public sealed class BulkAndMergeTests
 
         // 批量删除同一个 id：幂等。
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/delete",
-            new { ids = new[] { id } });
+            new { ids = new[] { id } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(await ReadIdeasAsync(response));
@@ -234,7 +234,7 @@ public sealed class BulkAndMergeTests
         var already = await CreateIdeaAsync(client, "已经在回收站里的");
         var alive = await CreateIdeaAsync(client, "还活着的");
 
-        await client.DeleteAsync($"/api/ideas/{already}");
+        await client.DeleteAsync($"/api/ideas/{already}", TestContext.Current.CancellationToken);
 
         var deletedAt = QuerySingleString(factory.DatabasePath,
             "SELECT deleted_at FROM idea WHERE id = $id0;", already);
@@ -242,7 +242,7 @@ public sealed class BulkAndMergeTests
         publisher.Clear();
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/delete",
-            new { ids = new[] { already, alive } });
+            new { ids = new[] { already, alive } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -275,7 +275,7 @@ public sealed class BulkAndMergeTests
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/tags",
             new { ids = new[] { "0198f0a1b2c3d4e5f60718293a4b5c01", "0198f0a1b2c3d4e5f60718293a4b5c02" },
-                tags = new[] { "x" } });
+                tags = new[] { "x" } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -299,7 +299,7 @@ public sealed class BulkAndMergeTests
         InsertIdea(factory.DatabasePath, "0198f0a1b2c3d4e5f60718293a4b5c02", "第二条");
 
         var response = await client.PostAsJsonAsync("/api/ideas/bulk/delete",
-            new { ids = new[] { "0198f0a1b2c3d4e5f60718293a4b5c01", "0198f0a1b2c3d4e5f60718293a4b5c02" } });
+            new { ids = new[] { "0198f0a1b2c3d4e5f60718293a4b5c01", "0198f0a1b2c3d4e5f60718293a4b5c02" } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -322,22 +322,22 @@ public sealed class BulkAndMergeTests
         var existing = await CreateIdeaAsync(client, "不该被动的一条");
 
         var complete = await client.PostAsJsonAsync("/api/ideas/bulk/complete",
-            new { ids = Array.Empty<string>(), done = true });
+            new { ids = Array.Empty<string>(), done = true }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
         Assert.Empty(await ReadIdeasAsync(complete));
 
         var tags = await client.PostAsJsonAsync("/api/ideas/bulk/tags",
-            new { ids = Array.Empty<string>(), tags = new[] { "x" } });
+            new { ids = Array.Empty<string>(), tags = new[] { "x" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, tags.StatusCode);
         Assert.Empty(await ReadIdeasAsync(tags));
 
         var delete = await client.PostAsJsonAsync("/api/ideas/bulk/delete",
-            new { ids = Array.Empty<string>() });
+            new { ids = Array.Empty<string>() }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
         Assert.Empty(await ReadIdeasAsync(delete));
 
         // 那条想法一点没被动过：没被标记完成、没加标签、没进回收站。
-        var idea = Assert.Single(await ReadIdeasAsync(await client.GetAsync("/api/ideas")));
+        var idea = Assert.Single(await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken)));
         Assert.Equal(existing, idea.Id);
         Assert.False(idea.Done);
         Assert.Empty(idea.Tags);
@@ -354,19 +354,19 @@ public sealed class BulkAndMergeTests
         using var client = factory.CreateClient();
 
         var complete = await client.PostAsJsonAsync("/api/ideas/bulk/complete",
-            new { ids = new[] { MissingId }, done = true });
+            new { ids = new[] { MissingId }, done = true }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, complete.StatusCode);
         Assert.Equal("idea_not_found",
             (await ReadProblemAsync(complete)).GetProperty("code").GetString());
 
         var tags = await client.PostAsJsonAsync("/api/ideas/bulk/tags",
-            new { ids = new[] { MissingId }, tags = new[] { "x" } });
+            new { ids = new[] { MissingId }, tags = new[] { "x" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, tags.StatusCode);
         Assert.Equal("idea_not_found",
             (await ReadProblemAsync(tags)).GetProperty("code").GetString());
 
         var delete = await client.PostAsJsonAsync("/api/ideas/bulk/delete",
-            new { ids = new[] { MissingId } });
+            new { ids = new[] { MissingId } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, delete.StatusCode);
         Assert.Equal("idea_not_found",
             (await ReadProblemAsync(delete)).GetProperty("code").GetString());
@@ -384,14 +384,14 @@ public sealed class BulkAndMergeTests
         var first = await CreateIdeaAsync(client, "第一条");
 
         var response = await client.PostAsJsonAsync("/api/ideas/merge",
-            new { ids = new[] { first, MissingId } });
+            new { ids = new[] { first, MissingId } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("idea_not_found",
             (await ReadProblemAsync(response)).GetProperty("code").GetString());
 
         // 源想法还在，也没有多出合并结果。
-        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         Assert.Equal(first, Assert.Single(ideas).Id);
     }
 
@@ -417,11 +417,11 @@ public sealed class BulkAndMergeTests
                 "0198f0a1b2c3d4e5f60718293a4b5c01",
                 "0198f0a1b2c3d4e5f60718293a4b5c02"
             }
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var merged = ReadIdea(await response.Content.ReadAsStringAsync());
+        var merged = ReadIdea(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         // 按 updated_at 升序以空行拼接。
         Assert.Equal("A\n\nB\n\nC", merged.Content);
@@ -458,11 +458,11 @@ public sealed class BulkAndMergeTests
                 "0198f0a1b2c3d4e5f60718293a4b5c02",
                 "0198f0a1b2c3d4e5f60718293a4b5c03"
             }
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var merged = ReadIdea(await response.Content.ReadAsStringAsync());
+        var merged = ReadIdea(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         // 并集：{a} ∪ {b} ∪ {a} = {a, b}。
         Assert.Equal(new[] { "a", "b" }, merged.Tags);
@@ -480,14 +480,14 @@ public sealed class BulkAndMergeTests
         InsertIdea(factory.DatabasePath, second, "第二条", tags: new[] { "b" });
 
         var response = await client.PostAsJsonAsync("/api/ideas/merge",
-            new { ids = new[] { first, second } });
+            new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var merged = ReadIdea(await response.Content.ReadAsStringAsync());
+        var merged = ReadIdea(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         // 列表里只剩合并结果。
-        var remaining = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var remaining = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         Assert.Equal(merged.Id, Assert.Single(remaining).Id);
 
         // 源想法硬删除（不进回收站）：库里查不到。
@@ -513,14 +513,14 @@ public sealed class BulkAndMergeTests
         var second = await CreateIdeaAsync(client, "另一个项目里的想法", projectId: projectId);
 
         var response = await client.PostAsJsonAsync("/api/ideas/merge",
-            new { ids = new[] { first, second } });
+            new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("merge_cross_project",
             (await ReadProblemAsync(response)).GetProperty("code").GetString());
 
         // 不产生任何改动：两条源想法都还在，也没有多出新想法。
-        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         Assert.Equal(2, ideas.Count);
         Assert.Contains(ideas, idea => idea.Id == first);
         Assert.Contains(ideas, idea => idea.Id == second);
@@ -534,7 +534,7 @@ public sealed class BulkAndMergeTests
 
         var id = await CreateIdeaAsync(client, "只有一条");
 
-        var one = await client.PostAsJsonAsync("/api/ideas/merge", new { ids = new[] { id } });
+        var one = await client.PostAsJsonAsync("/api/ideas/merge", new { ids = new[] { id } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, one.StatusCode);
         Assert.Equal("invalid_merge_selection",
@@ -542,14 +542,14 @@ public sealed class BulkAndMergeTests
 
         // 一条都没有同样是非法选择。
         var none = await client.PostAsJsonAsync("/api/ideas/merge",
-            new { ids = Array.Empty<string>() });
+            new { ids = Array.Empty<string>() }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
         Assert.Equal("invalid_merge_selection",
             (await ReadProblemAsync(none)).GetProperty("code").GetString());
 
         // 什么都没改。
-        Assert.Single(await ReadIdeasAsync(await client.GetAsync("/api/ideas")));
+        Assert.Single(await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -572,11 +572,11 @@ public sealed class BulkAndMergeTests
                 "0198f0a1b2c3d4e5f60718293a4b5c01",
                 "0198f0a1b2c3d4e5f60718293a4b5c02"
             }
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var merged = ReadIdea(await response.Content.ReadAsStringAsync());
+        var merged = ReadIdea(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         // 逐字保持：引号、换行、反斜杠、尖括号都不被转义或吞掉。
         Assert.Equal(special + "\n\n" + "普通正文", merged.Content);
@@ -611,11 +611,11 @@ public sealed class BulkAndMergeTests
                 "0198f0a1b2c3d4e5f60718293a4b5c02"
             },
             content = "自己写的合并正文"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var merged = ReadIdea(await response.Content.ReadAsStringAsync());
+        var merged = ReadIdea(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal("自己写的合并正文", merged.Content);
     }
@@ -654,7 +654,7 @@ public sealed class BulkAndMergeTests
 
         // 合并在硬删第二条源想法时失败。
         var response = await client.PostAsJsonAsync("/api/ideas/merge",
-            new { ids = new[] { first, second } });
+            new { ids = new[] { first, second } }, TestContext.Current.CancellationToken);
 
         // 失败也要有稳定的机器可读错误码。
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
@@ -665,7 +665,7 @@ public sealed class BulkAndMergeTests
         Assert.DoesNotContain("blocked", problem.GetProperty("detail").GetString() ?? string.Empty);
 
         // 整件事回滚：两条源想法都还在（第一条的删除也被撤销），也没有留下合并结果。
-        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { first, second }, ideas.Select(idea => idea.Id).ToArray());
 
         Assert.Equal(2, QuerySingleInt(factory.DatabasePath, "SELECT COUNT(*) FROM idea;"));

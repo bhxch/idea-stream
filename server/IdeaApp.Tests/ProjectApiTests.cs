@@ -17,11 +17,11 @@ public sealed class ProjectApiTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/projects", new { name = "项目A" });
+        var response = await client.PostAsJsonAsync("/api/projects", new { name = "项目A" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         Assert.Equal("项目A", root.GetProperty("name").GetString());
@@ -45,7 +45,7 @@ public sealed class ProjectApiTests
         var first = await CreateProjectAsync(client, "项目A");
         var second = await CreateProjectAsync(client, "项目B");
 
-        var response = await client.GetAsync("/api/projects");
+        var response = await client.GetAsync("/api/projects", TestContext.Current.CancellationToken);
         var projects = await ReadProjectsAsync(response);
 
         Assert.Equal(3, projects.Count);
@@ -67,11 +67,11 @@ public sealed class ProjectApiTests
 
         var id = await CreateProjectAsync(client, "旧名字");
 
-        var response = await client.PatchAsJsonAsync($"/api/projects/{id}", new { name = "改名" });
+        var response = await client.PatchAsJsonAsync($"/api/projects/{id}", new { name = "改名" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
         var renamed = Assert.Single(projects, p => p.Id == id);
         Assert.Equal("改名", renamed.Name);
     }
@@ -84,12 +84,12 @@ public sealed class ProjectApiTests
 
         var id = await CreateProjectAsync(client, "待删除");
 
-        var response = await client.DeleteAsync($"/api/projects/{id}");
+        var response = await client.DeleteAsync($"/api/projects/{id}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         // 列表里不再出现。
-        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
         Assert.DoesNotContain(projects, p => p.Id == id);
 
         // 软删：行还在，deleted_at 非空。
@@ -105,7 +105,7 @@ public sealed class ProjectApiTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.DeleteAsync("/api/projects/inbox");
+        var response = await client.DeleteAsync("/api/projects/inbox", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -132,7 +132,7 @@ public sealed class ProjectApiTests
         var second = await CreateProjectAsync(client, "项目B");
 
         var response = await client.PostAsJsonAsync("/api/projects/reorder",
-            new { ids = new[] { second, first, "inbox" } });
+            new { ids = new[] { second, first, "inbox" } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -143,7 +143,7 @@ public sealed class ProjectApiTests
         // 顺序落库了：重新拉一次还是这个顺序。
         // 手动排序下顺序由 sort_order 决定（默认的 recent 模式按最近活动时间排，
         // 重排写没写 sort_order 都看不出来）。
-        var reloaded = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var reloaded = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
         Assert.Equal(expected, reloaded.Select(p => p.Id).ToArray());
     }
 
@@ -164,7 +164,7 @@ public sealed class ProjectApiTests
         await SwitchToManualAsync(client);
 
         var response = await client.PostAsJsonAsync("/api/projects/reorder",
-            new { ids = new[] { third, first } });
+            new { ids = new[] { third, first } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -214,7 +214,7 @@ public sealed class ProjectApiTests
         await SwitchToManualAsync(client);
 
         var response = await client.PostAsJsonAsync("/api/projects/reorder",
-            new { ids = new[] { unknown, second } });
+            new { ids = new[] { unknown, second } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -241,7 +241,7 @@ public sealed class ProjectApiTests
 
         foreach (var name in new[] { "", "   ", (string?)null })
         {
-            var response = await client.PostAsJsonAsync("/api/projects", new { name });
+            var response = await client.PostAsJsonAsync("/api/projects", new { name }, TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -262,7 +262,7 @@ public sealed class ProjectApiTests
 
         var id = await CreateProjectAsync(client, "空项目");
 
-        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
         var project = Assert.Single(projects, p => p.Id == id);
 
         Assert.NotNull(project.LastActivityAt);
@@ -278,16 +278,16 @@ public sealed class ProjectApiTests
 
         var id = await CreateProjectAsync(client, "待恢复");
 
-        var deleted = await client.DeleteAsync($"/api/projects/{id}");
+        var deleted = await client.DeleteAsync($"/api/projects/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
-        var hidden = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var hidden = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
         Assert.DoesNotContain(hidden, p => p.Id == id);
 
-        var response = await client.PostAsync($"/api/projects/{id}/restore", null);
+        var response = await client.PostAsync($"/api/projects/{id}/restore", null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var restored = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var restored = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
         Assert.Contains(restored, p => p.Id == id);
 
         // deleted_at 被清空了。
@@ -302,7 +302,7 @@ public sealed class ProjectApiTests
         using var client = factory.CreateClient();
 
         var response = await client.PatchAsJsonAsync(
-            "/api/projects/0198f0a1b2c3d4e5f60718293a4b5c6d", new { name = "改名" });
+            "/api/projects/0198f0a1b2c3d4e5f60718293a4b5c6d", new { name = "改名" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 

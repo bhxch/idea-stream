@@ -73,14 +73,14 @@ public sealed class SkillRawRequestTests
             // 分发副本：只有入口页。
             var skillDirectory = Path.Combine(root, "skill");
             Directory.CreateDirectory(skillDirectory);
-            await File.WriteAllTextAsync(Path.Combine(skillDirectory, "SKILL.md"), "# 索引页\n");
+            await File.WriteAllTextAsync(Path.Combine(skillDirectory, "SKILL.md"), "# 索引页\n", TestContext.Current.CancellationToken);
 
             // SPA 兜底的前端首页（生产里是 wwwroot/index.html 的角色）。
             var webRoot = Path.Combine(root, "wwwroot");
             Directory.CreateDirectory(webRoot);
             await File.WriteAllTextAsync(
                 Path.Combine(webRoot, "index.html"),
-                $"<!DOCTYPE html><html><body>{SpaMarker}</body></html>");
+                $"<!DOCTYPE html><html><body>{SpaMarker}</body></html>", TestContext.Current.CancellationToken);
 
             await using var app = await StartAsync(root, skillDirectory);
             var (host, port) = AddressOf(app);
@@ -124,13 +124,13 @@ public sealed class SkillRawRequestTests
         {
             var skillDirectory = Path.Combine(root, "skill");
             Directory.CreateDirectory(skillDirectory);
-            await File.WriteAllTextAsync(Path.Combine(skillDirectory, "SKILL.md"), "# 索引页\n");
+            await File.WriteAllTextAsync(Path.Combine(skillDirectory, "SKILL.md"), "# 索引页\n", TestContext.Current.CancellationToken);
 
             var webRoot = Path.Combine(root, "wwwroot");
             Directory.CreateDirectory(webRoot);
             await File.WriteAllTextAsync(
                 Path.Combine(webRoot, "index.html"),
-                $"<!DOCTYPE html><html><body>{SpaMarker}</body></html>");
+                $"<!DOCTYPE html><html><body>{SpaMarker}</body></html>", TestContext.Current.CancellationToken);
 
             await using var app = await StartAsync(root, skillDirectory);
             var (host, port) = AddressOf(app);

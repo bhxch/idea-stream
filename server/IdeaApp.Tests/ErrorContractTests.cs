@@ -38,7 +38,7 @@ public sealed class ErrorContractTests
 
         var response = await client.PostAsync(
             "/api/ideas",
-            new StringContent("{\"content\": ", Encoding.UTF8, "application/json"));
+            new StringContent("{\"content\": ", Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -60,7 +60,7 @@ public sealed class ErrorContractTests
 
         var response = await client.PostAsync(
             "/api/ideas",
-            new StringContent(string.Empty, Encoding.UTF8, "application/json"));
+            new StringContent(string.Empty, Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -79,7 +79,7 @@ public sealed class ErrorContractTests
 
         var response = await client.PostAsync(
             "/api/ideas",
-            new StringContent("[1, 2]", Encoding.UTF8, "application/json"));
+            new StringContent("[1, 2]", Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -102,7 +102,7 @@ public sealed class ErrorContractTests
 
         var response = await client.PostAsync(
             path,
-            new StringContent("{\"content\": ", Encoding.UTF8, "application/json"));
+            new StringContent("{\"content\": ", Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -119,7 +119,7 @@ public sealed class ErrorContractTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/ideas", new { content = "   " });
+        var response = await client.PostAsJsonAsync("/api/ideas", new { content = "   " }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -174,7 +174,7 @@ public sealed class ErrorContractTests
             Content = new StringContent("hello", Encoding.UTF8, "text/plain")
         };
 
-        var response = await client.SendAsync(request);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
 
@@ -203,7 +203,7 @@ public sealed class ErrorContractTests
             Content = new StringContent("hello", Encoding.UTF8, "text/plain")
         };
 
-        var response = await client.SendAsync(request);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         // 端点真的被执行了：找不到想法 → 404 + idea_not_found（不是 415）。
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -250,7 +250,7 @@ public sealed class ErrorContractTests
         Assert.Equal(500, context.Response.StatusCode);
         Assert.Equal("application/problem+json", context.Response.ContentType);
 
-        await context.Response.BodyWriter.FlushAsync();
+        await context.Response.BodyWriter.FlushAsync(TestContext.Current.CancellationToken);
 
         var text = Encoding.UTF8.GetString(stream.ToArray());
 

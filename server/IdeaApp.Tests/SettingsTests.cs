@@ -19,7 +19,7 @@ public sealed class SettingsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/settings");
+        var response = await client.GetAsync("/api/settings", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -41,7 +41,7 @@ public sealed class SettingsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "manual" });
+        var response = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "manual" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -49,7 +49,7 @@ public sealed class SettingsTests
         Assert.Equal("manual", settings["project.sort_mode"]);
 
         // 再读一次还是 manual：真的落库了。
-        var reloaded = await ReadSettingsAsync(await client.GetAsync("/api/settings"));
+        var reloaded = await ReadSettingsAsync(await client.GetAsync("/api/settings", TestContext.Current.CancellationToken));
         Assert.Equal("manual", reloaded["project.sort_mode"]);
 
         Assert.Equal("manual", QuerySingleString(factory.DatabasePath,
@@ -62,7 +62,7 @@ public sealed class SettingsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PutAsJsonAsync("/api/settings/Trash.RetentionDays", new { value = "30" });
+        var response = await client.PutAsJsonAsync("/api/settings/Trash.RetentionDays", new { value = "30" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -76,7 +76,7 @@ public sealed class SettingsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "whatever" });
+        var response = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "whatever" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -103,7 +103,7 @@ public sealed class SettingsTests
         SetIdeaUpdatedAt(factory.DatabasePath, firstIdea, "2026-01-01T00:00:00.0000000Z");
         SetIdeaUpdatedAt(factory.DatabasePath, secondIdea, "2026-02-01T00:00:00.0000000Z");
 
-        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
 
         Assert.True(IndexOf(projects, second) < IndexOf(projects, first),
             "最近活动的项目应该排在前面");
@@ -121,14 +121,14 @@ public sealed class SettingsTests
         var first = await CreateProjectAsync(client, "项目A");
         var second = await CreateProjectAsync(client, "项目B");
 
-        var switched = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "manual" });
+        var switched = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "manual" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
 
         var reordered = await client.PostAsJsonAsync("/api/projects/reorder",
-            new { ids = new[] { second, first, "inbox" } });
+            new { ids = new[] { second, first, "inbox" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, reordered.StatusCode);
 
-        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
 
         Assert.Equal(new[] { second, first, "inbox" }, projects.Select(p => p.Id).ToArray());
     }
@@ -152,13 +152,13 @@ public sealed class SettingsTests
         SetIdeaUpdatedAt(factory.DatabasePath, firstIdea, "2026-01-01T00:00:00.0000000Z");
         SetIdeaUpdatedAt(factory.DatabasePath, secondIdea, "2026-02-01T00:00:00.0000000Z");
 
-        var before = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var before = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
         var beforeOrder = before.Select(p => p.Id).ToArray();
 
-        var response = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "manual" });
+        var response = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "manual" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var after = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var after = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
 
         Assert.Equal(beforeOrder, after.Select(p => p.Id).ToArray());
 
@@ -186,21 +186,21 @@ public sealed class SettingsTests
         // 项目A下面有想法：它的最近活动是最新的。
         await CreateIdeaAsync(client, first);
 
-        var switched = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "manual" });
+        var switched = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "manual" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
 
         // 手动排序：A 排到最后。
         var reordered = await client.PostAsJsonAsync("/api/projects/reorder",
-            new { ids = new[] { second, first, "inbox" } });
+            new { ids = new[] { second, first, "inbox" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, reordered.StatusCode);
         Assert.Equal(new[] { second, first, "inbox" },
             (await ReadProjectsAsync(reordered)).Select(p => p.Id).ToArray());
 
         // 切回 recent：A 因为刚有想法活动，排到最前。
-        var back = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "recent" });
+        var back = await client.PutAsJsonAsync("/api/settings/project.sort_mode", new { value = "recent" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, back.StatusCode);
 
-        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects"));
+        var projects = await ReadProjectsAsync(await client.GetAsync("/api/projects", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { first, second, "inbox" }, projects.Select(p => p.Id).ToArray());
     }
 

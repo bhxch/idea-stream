@@ -39,11 +39,11 @@ public sealed class SkillEndpointsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/skill/idea-manager/version");
+        using var response = await client.GetAsync("/skill/idea-manager/version", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         Assert.Equal(JsonValueKind.Object, root.ValueKind);
@@ -67,7 +67,7 @@ public sealed class SkillEndpointsTests
             .Single(file => file.GetProperty("path").GetString() == "SKILL.md");
 
         var entryPath = Path.Combine(factory.SkillPath, "SKILL.md");
-        var expected = Sha256Hex(await File.ReadAllBytesAsync(entryPath));
+        var expected = Sha256Hex(await File.ReadAllBytesAsync(entryPath, TestContext.Current.CancellationToken));
 
         Assert.Equal(expected, entry.GetProperty("sha256").GetString());
         Assert.Equal(new FileInfo(entryPath).Length, entry.GetProperty("size").GetInt64());
@@ -87,15 +87,15 @@ public sealed class SkillEndpointsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/skill/idea-manager/SKILL.md");
+        using var response = await client.GetAsync("/skill/idea-manager/SKILL.md", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/markdown; charset=utf-8", response.Content.Headers.ContentType?.ToString());
 
-        var body = await response.Content.ReadAsByteArrayAsync();
+        var body = await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            await File.ReadAllBytesAsync(Path.Combine(factory.SkillPath, "SKILL.md")),
+            await File.ReadAllBytesAsync(Path.Combine(factory.SkillPath, "SKILL.md"), TestContext.Current.CancellationToken),
             body);
     }
 
@@ -121,16 +121,16 @@ public sealed class SkillEndpointsTests
                 .Concat(Encoding.UTF8.GetBytes("# 索引页\n"))
                 .ToArray();
 
-            await File.WriteAllBytesAsync(path, withBom);
+            await File.WriteAllBytesAsync(path, withBom, TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();
 
-            using var response = await client.GetAsync("/skill/idea-manager/SKILL.md");
+            using var response = await client.GetAsync("/skill/idea-manager/SKILL.md", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-            var body = await response.Content.ReadAsByteArrayAsync();
+            var body = await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(withBom, body);
             Assert.Equal(0xEF, body[0]);
@@ -157,9 +157,9 @@ public sealed class SkillEndpointsTests
 
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n");
-            await File.WriteAllTextAsync(Path.Combine(directory, "a.json"), "{\"a\":1}");
-            await File.WriteAllTextAsync(Path.Combine(directory, "b.txt"), "纯文本");
+            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(directory, "a.json"), "{\"a\":1}", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(directory, "b.txt"), "纯文本", TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();
@@ -206,7 +206,7 @@ public sealed class SkillEndpointsTests
         try
         {
             var path = Path.Combine(directory, "locked.md");
-            await File.WriteAllTextAsync(path, "# 占着的\n");
+            await File.WriteAllTextAsync(path, "# 占着的\n", TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();
@@ -214,11 +214,11 @@ public sealed class SkillEndpointsTests
             // 占住它：独占打开，别人的读会失败。
             using var holder = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
 
-            using var response = await client.GetAsync("/skill/idea-manager/locked.md");
+            using var response = await client.GetAsync("/skill/idea-manager/locked.md", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-            var body = await response.Content.ReadAsStringAsync();
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal("skill_file_not_found", ReadCode(body));
             Assert.DoesNotContain("internal_error", body, StringComparison.Ordinal);
@@ -246,19 +246,19 @@ public sealed class SkillEndpointsTests
 
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n");
+            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n", TestContext.Current.CancellationToken);
             await File.WriteAllBytesAsync(
                 Path.Combine(directory, "big.md"),
-                new byte[(4 * 1024 * 1024) + 1]);
+                new byte[(4 * 1024 * 1024) + 1], TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();
 
-            using var response = await client.GetAsync("/skill/idea-manager/big.md");
+            using var response = await client.GetAsync("/skill/idea-manager/big.md", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-            var body = await response.Content.ReadAsStringAsync();
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal("skill_file_not_found", ReadCode(body));
             Assert.DoesNotContain("internal_error", body, StringComparison.Ordinal);
@@ -363,7 +363,7 @@ public sealed class SkillEndpointsTests
         {
             http.Request.Method = HttpMethods.Get;
             http.Request.Path = "/skill/idea-manager/../../etc/passwd";
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(StatusCodes.Status404NotFound, context.Response.StatusCode);
 
@@ -391,11 +391,11 @@ public sealed class SkillEndpointsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/skill/idea-manager/..%2f..%2fetc%2fpasswd");
+        using var response = await client.GetAsync("/skill/idea-manager/..%2f..%2fetc%2fpasswd", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("skill_file_not_found", ReadCode(body));
         Assert.DoesNotContain("root:", body, StringComparison.Ordinal);
@@ -421,11 +421,11 @@ public sealed class SkillEndpointsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync(path);
+        using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("skill_file_not_found", ReadCode(body));
         Assert.DoesNotContain("invalid_request_body", body, StringComparison.Ordinal);
@@ -448,25 +448,25 @@ public sealed class SkillEndpointsTests
 
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n");
+            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n", TestContext.Current.CancellationToken);
             await File.WriteAllTextAsync(
                 Path.Combine(directory, "__pycache__", "leftover.md"),
-                "开发残留\n");
+                "开发残留\n", TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();
 
             // 清单里没有它。
-            using var manifest = await client.GetAsync("/skill/idea-manager/version");
-            var manifestBody = await manifest.Content.ReadAsStringAsync();
+            using var manifest = await client.GetAsync("/skill/idea-manager/version", TestContext.Current.CancellationToken);
+            var manifestBody = await manifest.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.DoesNotContain("__pycache__", manifestBody, StringComparison.Ordinal);
 
             // 取文件端点也不给。
-            using var response = await client.GetAsync("/skill/idea-manager/__pycache__/leftover.md");
+            using var response = await client.GetAsync("/skill/idea-manager/__pycache__/leftover.md", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-            Assert.Equal("skill_file_not_found", ReadCode(await response.Content.ReadAsStringAsync()));
+            Assert.Equal("skill_file_not_found", ReadCode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
         }
         finally
         {
@@ -493,18 +493,18 @@ public sealed class SkillEndpointsTests
 
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n");
-            await File.WriteAllTextAsync(Path.Combine(directory, "small.md"), "小的一份\n");
+            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(directory, "small.md"), "小的一份\n", TestContext.Current.CancellationToken);
             await File.WriteAllBytesAsync(
                 Path.Combine(directory, "big.md"),
-                new byte[(4 * 1024 * 1024) + 1]);
+                new byte[(4 * 1024 * 1024) + 1], TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();
 
             // 清单里没有它：清单里永远不会出现取文件端点取不到的文件。
-            using var manifest = await client.GetAsync("/skill/idea-manager/version");
-            var manifestBody = await manifest.Content.ReadAsStringAsync();
+            using var manifest = await client.GetAsync("/skill/idea-manager/version", TestContext.Current.CancellationToken);
+            var manifestBody = await manifest.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.DoesNotContain("big.md", manifestBody, StringComparison.Ordinal);
 
@@ -512,16 +512,16 @@ public sealed class SkillEndpointsTests
             Assert.Contains("small.md", manifestBody, StringComparison.Ordinal);
 
             // 取超限的那一份 → 404（当「副本里没有这个文件」）。
-            using var response = await client.GetAsync("/skill/idea-manager/big.md");
+            using var response = await client.GetAsync("/skill/idea-manager/big.md", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-            Assert.Equal("skill_file_not_found", ReadCode(await response.Content.ReadAsStringAsync()));
+            Assert.Equal("skill_file_not_found", ReadCode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
 
             // 正常的那一份照旧取得到。
-            using var ok = await client.GetAsync("/skill/idea-manager/small.md");
+            using var ok = await client.GetAsync("/skill/idea-manager/small.md", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
-            Assert.Equal("小的一份\n", await ok.Content.ReadAsStringAsync());
+            Assert.Equal("小的一份\n", await ok.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -559,10 +559,10 @@ public sealed class SkillEndpointsTests
 
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n");
+            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n", TestContext.Current.CancellationToken);
 
             var unreadable = Path.Combine(directory, "unreadable.md");
-            await File.WriteAllTextAsync(unreadable, "读不到的一份\n");
+            await File.WriteAllTextAsync(unreadable, "读不到的一份\n", TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();
@@ -570,12 +570,12 @@ public sealed class SkillEndpointsTests
             // 占住它：文件还在（枚举看得见），但别的句柄读不了它。
             using var holder = new FileStream(unreadable, FileMode.Open, FileAccess.Read, FileShare.None);
 
-            using var response = await client.GetAsync("/skill/idea-manager/version");
+            using var response = await client.GetAsync("/skill/idea-manager/version", TestContext.Current.CancellationToken);
 
             // 不是 500：一份文件读不到，不该把整个清单端点拖挂。
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-            var body = await response.Content.ReadAsStringAsync();
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
             Assert.DoesNotContain("internal_error", body, StringComparison.Ordinal);
 
@@ -640,10 +640,10 @@ public sealed class SkillEndpointsTests
         using var factory = new TestAppFactory(skillPath: string.Empty);
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync(path);
+        using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("skill_not_distributed", ReadCode(await response.Content.ReadAsStringAsync()));
+        Assert.Equal("skill_not_distributed", ReadCode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -655,11 +655,11 @@ public sealed class SkillEndpointsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/skill/idea-manager/nope.md");
+        using var response = await client.GetAsync("/skill/idea-manager/nope.md", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-        Assert.Equal("skill_file_not_found", ReadCode(await response.Content.ReadAsStringAsync()));
+        Assert.Equal("skill_file_not_found", ReadCode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -675,21 +675,21 @@ public sealed class SkillEndpointsTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        using var typo = await client.GetAsync("/skill/idea-manger/SKILL.md");
+        using var typo = await client.GetAsync("/skill/idea-manger/SKILL.md", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, typo.StatusCode);
         Assert.Equal("application/problem+json", typo.Content.Headers.ContentType?.MediaType);
 
-        var typoBody = await typo.Content.ReadAsStringAsync();
+        var typoBody = await typo.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("<!DOCTYPE html>", typoBody, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("skill_endpoint_not_found", ReadCode(typoBody));
 
-        using var root = await client.GetAsync("/skill");
+        using var root = await client.GetAsync("/skill", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, root.StatusCode);
 
-        Assert.Equal("skill_endpoint_not_found", ReadCode(await root.Content.ReadAsStringAsync()));
+        Assert.Equal("skill_endpoint_not_found", ReadCode(await root.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -707,11 +707,11 @@ public sealed class SkillEndpointsTests
         using var factory = new TestAppFactory(skillPath: missing);
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/skill/idea-manager/SKILL.md");
+        using var response = await client.GetAsync("/skill/idea-manager/SKILL.md", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-        Assert.Equal("skill_not_distributed", ReadCode(await response.Content.ReadAsStringAsync()));
+        Assert.Equal("skill_not_distributed", ReadCode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -726,15 +726,15 @@ public sealed class SkillEndpointsTests
 
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n");
-            await File.WriteAllTextAsync(Path.Combine(directory, "a.md"), "a");
+            await File.WriteAllTextAsync(Path.Combine(directory, "SKILL.md"), "# 索引页\n", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(directory, "a.md"), "a", TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();
 
             var before = await ReadVersionAsync(client);
 
-            await File.WriteAllTextAsync(Path.Combine(directory, "a.md"), "b");
+            await File.WriteAllTextAsync(Path.Combine(directory, "a.md"), "b", TestContext.Current.CancellationToken);
 
             var after = await ReadVersionAsync(client);
 
@@ -776,11 +776,11 @@ public sealed class SkillEndpointsTests
         {
             await File.WriteAllBytesAsync(
                 Path.Combine(directory, "SKILL.md"),
-                Encoding.UTF8.GetBytes("# 索引页\n"));
+                Encoding.UTF8.GetBytes("# 索引页\n"), TestContext.Current.CancellationToken);
 
             await File.WriteAllBytesAsync(
                 Path.Combine(directory, "a.md"),
-                Encoding.UTF8.GetBytes("a"));
+                Encoding.UTF8.GetBytes("a"), TestContext.Current.CancellationToken);
 
             using var factory = new TestAppFactory(skillPath: directory);
             using var client = factory.CreateClient();

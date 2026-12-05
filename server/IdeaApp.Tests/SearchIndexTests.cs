@@ -236,7 +236,7 @@ public sealed class SearchIndexTests : IDisposable
         {
             Thread.Sleep(500);
             blockerTransaction.Commit();
-        });
+        }, TestContext.Current.CancellationToken);
 
         // 版本对不上 → 本来会想重建；但另一个实例刚好重建过了 → 必须 no-op。
         SearchIndexInitializer.EnsureIndexed(Database);

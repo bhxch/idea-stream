@@ -18,11 +18,11 @@ public sealed class IdeaApiTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/ideas", new { content = "第一条" });
+        var response = await client.PostAsJsonAsync("/api/ideas", new { content = "第一条" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         // 没给 projectId 就落到内置收件箱。
@@ -54,11 +54,11 @@ public sealed class IdeaApiTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/ideas", new { content = "只有正文" });
+        var response = await client.PostAsJsonAsync("/api/ideas", new { content = "只有正文" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         Assert.False(document.RootElement.TryGetProperty("title", out _));
     }
@@ -77,11 +77,11 @@ public sealed class IdeaApiTests
         {
             content = "正文",
             title = "老客户端的标题"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         Assert.Equal("正文", root.GetProperty("content").GetString());
@@ -96,7 +96,7 @@ public sealed class IdeaApiTests
 
         foreach (var content in new[] { "", "   ", "\t\n" })
         {
-            var response = await client.PostAsJsonAsync("/api/ideas", new { content });
+            var response = await client.PostAsJsonAsync("/api/ideas", new { content }, TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -115,7 +115,7 @@ public sealed class IdeaApiTests
         {
             projectId = "0198f0a1b2c3d4e5f60718293a4b5c6d",
             content = "挂错项目"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
@@ -132,12 +132,12 @@ public sealed class IdeaApiTests
         var first = await CreateIdeaAsync(client, "第一条");
         var second = await CreateIdeaAsync(client, "第二条");
 
-        var response = await client.PatchAsJsonAsync($"/api/ideas/{first}", new { content = "改过的正文" });
+        var response = await client.PatchAsJsonAsync($"/api/ideas/{first}", new { content = "改过的正文" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // updated_at 被刷新 → 排序（updated_at ASC, id ASC）里挪到最后。
-        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { second, first }, ideas.Select(idea => idea.Id).ToArray());
     }
 
@@ -155,7 +155,7 @@ public sealed class IdeaApiTests
         InsertIdeaRow(factory.DatabasePath, earlier, stamp);
         InsertIdeaRow(factory.DatabasePath, later, stamp);
 
-        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
 
         Assert.Equal(new[] { earlier, later }, ideas.Select(idea => idea.Id).ToArray());
     }
@@ -169,11 +169,11 @@ public sealed class IdeaApiTests
         var id = await CreateIdeaAsync(client, "带标签的想法");
 
         var response = await client.PutAsJsonAsync($"/api/ideas/{id}/tags",
-            new { tags = new[] { "A", "a", "B" } });
+            new { tags = new[] { "A", "a", "B" } }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var idea = ReadIdea(await response.Content.ReadAsStringAsync());
+        var idea = ReadIdea(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         // 大小写不敏感去重，保留首次出现的写法。
         Assert.Equal(new[] { "A", "B" }, idea.Tags);
@@ -183,10 +183,10 @@ public sealed class IdeaApiTests
             "SELECT COUNT(*) FROM idea_tag WHERE idea_id = $id;", id));
 
         // 覆盖式：再设一次，旧标签被换掉。
-        var replaced = await client.PutAsJsonAsync($"/api/ideas/{id}/tags", new { tags = new[] { "C" } });
+        var replaced = await client.PutAsJsonAsync($"/api/ideas/{id}/tags", new { tags = new[] { "C" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
 
-        var afterReplace = ReadIdea(await replaced.Content.ReadAsStringAsync());
+        var afterReplace = ReadIdea(await replaced.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(new[] { "C" }, afterReplace.Tags);
     }
 
@@ -198,18 +198,18 @@ public sealed class IdeaApiTests
 
         var id = await CreateIdeaAsync(client, "待办完了");
 
-        var response = await client.PostAsJsonAsync($"/api/ideas/{id}/complete", new { done = true });
+        var response = await client.PostAsJsonAsync($"/api/ideas/{id}/complete", new { done = true }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var idea = ReadIdea(await response.Content.ReadAsStringAsync());
+        var idea = ReadIdea(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.True(idea.Done);
         Assert.True(idea.UpdatedAt > idea.CreatedAt);
 
         // 取消完成。
-        var undone = await client.PostAsJsonAsync($"/api/ideas/{id}/complete", new { done = false });
+        var undone = await client.PostAsJsonAsync($"/api/ideas/{id}/complete", new { done = false }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, undone.StatusCode);
-        Assert.False(ReadIdea(await undone.Content.ReadAsStringAsync()).Done);
+        Assert.False(ReadIdea(await undone.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Done);
     }
 
     [Fact]
@@ -220,11 +220,11 @@ public sealed class IdeaApiTests
 
         var id = await CreateIdeaAsync(client, "待删除");
 
-        var response = await client.DeleteAsync($"/api/ideas/{id}");
+        var response = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
-        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         Assert.DoesNotContain(ideas, idea => idea.Id == id);
 
         // 软删：行还在，deleted_at 非空。
@@ -258,14 +258,14 @@ public sealed class IdeaApiTests
         // 把建想法时那条 idea.created 排除掉。
         publisher.Clear();
 
-        var first = await client.DeleteAsync($"/api/ideas/{id}");
+        var first = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
 
         var deletedAt = QuerySingleString(factory.DatabasePath,
             "SELECT deleted_at FROM idea WHERE id = $id;", id);
         Assert.NotNull(deletedAt);
 
-        var again = await client.DeleteAsync($"/api/ideas/{id}");
+        var again = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
 
         // 状态没变：deleted_at 没被推到更晚（保留期没被重新开始）。
@@ -290,14 +290,14 @@ public sealed class IdeaApiTests
         var first = await CreateIdeaAsync(client, "第一条");
         var second = await CreateIdeaAsync(client, "第二条");
 
-        await client.DeleteAsync($"/api/ideas/{first}");
+        await client.DeleteAsync($"/api/ideas/{first}", TestContext.Current.CancellationToken);
 
-        var response = await client.PostAsync($"/api/ideas/{first}/restore", null);
+        var response = await client.PostAsync($"/api/ideas/{first}/restore", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // 恢复是一次写操作 → updated_at 刷新 → 回到列表最下面。
-        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { second, first }, ideas.Select(idea => idea.Id).ToArray());
 
         Assert.Null(QuerySingleString(factory.DatabasePath,
@@ -314,7 +314,7 @@ public sealed class IdeaApiTests
 
         var id = await CreateIdeaAsync(client, content);
 
-        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas"));
+        var ideas = await ReadIdeasAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         var idea = Assert.Single(ideas);
 
         Assert.Equal(id, idea.Id);
@@ -332,7 +332,7 @@ public sealed class IdeaApiTests
         using var client = factory.CreateClient();
 
         var response = await client.PatchAsJsonAsync(
-            "/api/ideas/0198f0a1b2c3d4e5f60718293a4b5c6d", new { content = "改谁" });
+            "/api/ideas/0198f0a1b2c3d4e5f60718293a4b5c6d", new { content = "改谁" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
@@ -351,7 +351,7 @@ public sealed class IdeaApiTests
 
         var id = await CreateIdeaAsync(client, "原正文");
 
-        var response = await client.PatchAsJsonAsync($"/api/ideas/{id}", new { content = "" });
+        var response = await client.PatchAsJsonAsync($"/api/ideas/{id}", new { content = "" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -370,11 +370,11 @@ public sealed class IdeaApiTests
 
         var id = await CreateIdeaAsync(client, "原正文");
 
-        var response = await client.PatchAsJsonAsync($"/api/ideas/{id}", new { content = (string?)null });
+        var response = await client.PatchAsJsonAsync($"/api/ideas/{id}", new { content = (string?)null }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var idea = ReadIdea(await response.Content.ReadAsStringAsync());
+        var idea = ReadIdea(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal("原正文", idea.Content);
     }
 
@@ -394,11 +394,11 @@ public sealed class IdeaApiTests
         {
             ids = new[] { first, second },
             content = "自己写的正文"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         Assert.Equal("自己写的正文", root.GetProperty("content").GetString());
@@ -448,10 +448,10 @@ public sealed class IdeaApiTests
 
         using var client = factory.CreateClient();
 
-        var created = await client.PostAsJsonAsync("/api/ideas", new { content = "旧库里的想法" });
+        var created = await client.PostAsJsonAsync("/api/ideas", new { content = "旧库里的想法" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
-        var listed = await client.GetAsync("/api/ideas");
+        var listed = await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
 
         var idea = Assert.Single(await ReadIdeasAsync(listed));

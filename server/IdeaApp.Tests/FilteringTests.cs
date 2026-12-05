@@ -75,11 +75,11 @@ public sealed class FilteringTests
         var second = await CreateIdeaAsync(client, "第二条");
         var third = await CreateIdeaAsync(client, "第三条");
 
-        var response = await client.GetAsync("/api/ideas");
+        var response = await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var root = document.RootElement;
 
         // 裸数组，不是包了一层的对象。
@@ -104,11 +104,11 @@ public sealed class FilteringTests
         var onlyB = await CreateIdeaAsync(client, "只有 b", tags: new[] { "b" });
 
         // AND：必须同时命中 a 和 b。
-        var and = await ReadIdsAsync(await client.GetAsync("/api/ideas?tags=a,b&tagMode=and"));
+        var and = await ReadIdsAsync(await client.GetAsync("/api/ideas?tags=a,b&tagMode=and", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { both }, and);
 
         // OR：命中任意一个即可。
-        var or = await ReadIdsAsync(await client.GetAsync("/api/ideas?tags=a,b&tagMode=or"));
+        var or = await ReadIdsAsync(await client.GetAsync("/api/ideas?tags=a,b&tagMode=or", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { onlyA, both, onlyB }, or);
     }
 
@@ -121,7 +121,7 @@ public sealed class FilteringTests
         await CreateIdeaAsync(client, "带两个标签", tags: new[] { "工作", "紧急" });
         await CreateIdeaAsync(client, "也是工作", tags: new[] { "工作" });
 
-        var counts = await ReadTagCountsAsync(await client.GetAsync("/api/tags"));
+        var counts = await ReadTagCountsAsync(await client.GetAsync("/api/tags", TestContext.Current.CancellationToken));
 
         Assert.Equal(2, counts["工作"]);
         Assert.Equal(1, counts["紧急"]);
@@ -140,7 +140,7 @@ public sealed class FilteringTests
         await CreateIdeaAsync(client, "Y 的想法", projectId: projectY, tags: new[] { "alpine" });
 
         var names = await ReadStringsAsync(
-            await client.GetAsync($"/api/tags/suggest?projectId={projectX}&prefix=al"));
+            await client.GetAsync($"/api/tags/suggest?projectId={projectX}&prefix=al", TestContext.Current.CancellationToken));
 
         // 当前项目用过的标签排在前面，全局其它标签接在后面。
         Assert.Equal(new[] { "alpha", "alpine" }, names);
@@ -158,10 +158,10 @@ public sealed class FilteringTests
 
         var id = await CreateIdeaAsync(client, "带标签", tags: new[] { "工作" });
 
-        var deleted = await client.DeleteAsync($"/api/ideas/{id}");
+        var deleted = await client.DeleteAsync($"/api/ideas/{id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
-        var counts = await ReadTagCountsAsync(await client.GetAsync("/api/tags"));
+        var counts = await ReadTagCountsAsync(await client.GetAsync("/api/tags", TestContext.Current.CancellationToken));
 
         Assert.Equal(0, counts["工作"]);
     }
@@ -182,7 +182,7 @@ public sealed class FilteringTests
         var inX = await CreateIdeaAsync(client, "X 的想法", projectId: projectX);
         await CreateIdeaAsync(client, "Y 的想法", projectId: projectY);
 
-        var ids = await ReadIdsAsync(await client.GetAsync($"/api/ideas?projectId={projectX}"));
+        var ids = await ReadIdsAsync(await client.GetAsync($"/api/ideas?projectId={projectX}", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { inX }, ids);
     }
 
@@ -196,13 +196,13 @@ public sealed class FilteringTests
         var open = await CreateIdeaAsync(client, "还没做完");
         var done = await CreateIdeaAsync(client, "做完了");
 
-        var completed = await client.PostAsJsonAsync($"/api/ideas/{done}/complete", new { done = true });
+        var completed = await client.PostAsJsonAsync($"/api/ideas/{done}/complete", new { done = true }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
 
-        var openIds = await ReadIdsAsync(await client.GetAsync("/api/ideas?status=open"));
+        var openIds = await ReadIdsAsync(await client.GetAsync("/api/ideas?status=open", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { open }, openIds);
 
-        var doneIds = await ReadIdsAsync(await client.GetAsync("/api/ideas?status=done"));
+        var doneIds = await ReadIdsAsync(await client.GetAsync("/api/ideas?status=done", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { done }, doneIds);
     }
 
@@ -216,12 +216,12 @@ public sealed class FilteringTests
         using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
 
-        var badStatus = await client.GetAsync("/api/ideas?status=archived");
+        var badStatus = await client.GetAsync("/api/ideas?status=archived", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, badStatus.StatusCode);
         Assert.Equal("invalid_status",
             (await ReadProblemAsync(badStatus)).GetProperty("code").GetString());
 
-        var badMode = await client.GetAsync("/api/ideas?tags=a&tagMode=xor");
+        var badMode = await client.GetAsync("/api/ideas?tags=a&tagMode=xor", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, badMode.StatusCode);
         Assert.Equal("invalid_tag_mode",
             (await ReadProblemAsync(badMode)).GetProperty("code").GetString());
@@ -240,10 +240,10 @@ public sealed class FilteringTests
         var first = await CreateIdeaAsync(client, "第一条");
         var second = await CreateIdeaAsync(client, "第二条");
 
-        var response = await client.PutAsJsonAsync($"/api/ideas/{first}/tags", new { tags = new[] { "新标签" } });
+        var response = await client.PutAsJsonAsync($"/api/ideas/{first}/tags", new { tags = new[] { "新标签" } }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas"));
+        var ids = await ReadIdsAsync(await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken));
         Assert.Equal(new[] { second, first }, ids);
     }
 
@@ -260,7 +260,7 @@ public sealed class FilteringTests
         await CreateIdeaAsync(client, "第二条");
         await CreateIdeaAsync(client, "第三条");
 
-        var response = await client.GetAsync("/api/ideas");
+        var response = await client.GetAsync("/api/ideas", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
