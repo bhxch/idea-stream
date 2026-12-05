@@ -84,8 +84,9 @@ export function useLongPress(options: LongPressOptions): LongPressHandlers {
    * 两个用途：触发之后手指多半还按着，pointermove 会继续来 —— 有这个
    * 标志才能把「触发后的后续事件」整体无视，保证一次按压只触发一次；
    * 抬手后浏览器补发的 click（见 {@link onClickCapture}）要靠它认出来
-   * 并吞掉。复位点只有两处：吞掉那次 click、下一次 pointerdown（防
-   * 补发 click 没来 —— 比如被 pointercancel 接管 —— 时标志滞留）。
+   * 并吞掉。复位点只有两处：吞掉那次 click、下一次 pointerdown 的入口
+   * （防补发 click 没来 —— 比如被 pointercancel 接管 —— 时标志滞留；
+   * 复位在 mouse 早退**之前**，见 onPointerdown 里的注释）。
    * **pointerup 不复位**：click 在抬起之后才来，抬起就清标志就拦不住了。
    */
   let fired = false;
@@ -119,6 +120,11 @@ export function useLongPress(options: LongPressOptions): LongPressHandlers {
   function onPointerdown(e: PointerEvent): void {
     // contextmenu 的判定要用（见 lastPointerType 的注释）。
     lastPointerType = e.pointerType;
+    // 新按压从干净状态开始 —— 统一在入口处复位。mouse 虽不参与长按，
+    // 也得走到这条复位：混合触屏+鼠标的设备上，长按触发后补发的 click
+    // 若丢了（被 pointercancel 接管、页面跳转），滞留的标志会把下一次
+    // 鼠标点击也白吞一次；复位若放在 touch 分支里就救不了这条路径。
+    fired = false;
     // 鼠标不参与长按：不记起点、不起计时器，直接当没按。
     if (e.pointerType === 'mouse') {
       return;
@@ -128,9 +134,6 @@ export function useLongPress(options: LongPressOptions): LongPressHandlers {
     cancelTimer();
     startX = e.clientX;
     startY = e.clientY;
-    // 新按压从干净状态开始；这也是上一按触发后没来 click 时标志滞留的
-    // 唯一复位点（比如 pointercancel 接管了手势）。
-    fired = false;
     timer = setTimeout(() => {
       // 到点了：先把状态收干净（timer 归位、置已触发），再通知调用方。
       timer = undefined;

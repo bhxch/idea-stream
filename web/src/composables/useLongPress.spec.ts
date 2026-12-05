@@ -196,4 +196,26 @@ describe('useLongPress', () => {
     expect(normal.stopPropagation).not.toHaveBeenCalled();
     expect(onLongPress).not.toHaveBeenCalled();
   });
+
+  it('触屏长按触发后补发 click 丢失：下一次 mouse click 不被吞（mouse 按下也复位 fired）', () => {
+    const onLongPress = vi.fn();
+    const handlers = useLongPress({ onLongPress });
+
+    // 触屏长按触发、抬手 —— 浏览器该补发的那次 click 丢了（比如被
+    // pointercancel 接管、页面跳转），fired 标志滞留为真。
+    handlers.onPointerdown(pointer('touch', 0, 0));
+    vi.advanceTimersByTime(450);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    handlers.onPointerup(pointer('touch', 0, 0));
+
+    // 混合触屏+鼠标的设备上，用户接着用鼠标正常点了一下：mouse 虽不参与
+    // 长按，它的 pointerdown 也必须复位 fired —— 否则这次正常点击会被
+    // onClickCapture 白吞一次（点了没反应，像是坏了）。
+    handlers.onPointerdown(pointer('mouse', 0, 0));
+    handlers.onPointerup(pointer('mouse', 0, 0));
+    const normal = click();
+    handlers.onClickCapture(normal);
+    expect(normal.preventDefault).not.toHaveBeenCalled();
+    expect(normal.stopPropagation).not.toHaveBeenCalled();
+  });
 });

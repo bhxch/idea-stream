@@ -118,6 +118,13 @@ function applySetting(setting: ThemeSetting): void {
  */
 const theme = ref<ThemeSetting>('system');
 
+/**
+ * 本会话是否已经从 localStorage 读过一次偏好。
+ *
+ * SPA 内一次会话只读一次,跨刷新以存储为准(刷新即新会话,存储重新生效)。
+ */
+let initialized = false;
+
 /** 切主题:存到本地,再把属性与 meta 落到 DOM。 */
 function setTheme(setting: ThemeSetting): void {
   writeStoredSetting(setting);
@@ -129,15 +136,23 @@ function setTheme(setting: ThemeSetting): void {
  * 拿到主题选择。
  *
  * 返回的是**共享的** ref:任何一处 `setTheme`,其它地方立刻看到变化。
- * 每次调用都以 localStorage 为准重新读一次并把 DOM 对齐(同 useTagMode:
- * 本地存储才是这个偏好的唯一来源)—— 页面刷新后第一个调它的组件负责
- * 把存储里的选择抄回 DOM,首帧脚本没跑到也不会丢。
+ * 首次调用读一次 localStorage 并把 DOM 对齐 —— 页面刷新后第一个调它的
+ * 组件负责把存储里的选择抄回 DOM,首帧脚本没跑到也不会丢;之后的调用
+ * 直接复用内存态,不再重读。
+ *
+ * 为什么不每次调用都重读:`setTheme` 写存储失败(配额满/无痕模式)时
+ * 内存态与存储态就分叉了 —— 重读会把用户刚切的主题静默弹回旧值
+ * (组件重挂载就会触发,比如回到 HomePage 时 dark 被弹回 system)。
+ * 一次会话内内存才是权威,跨刷新以存储为准。
  *
  * 只在**本页面内**同步:没有监听 `storage` 事件,别的标签页改了主题这里
  * 不会跟着变(单页应用不需要跨标签页同步)。
  */
 export function useTheme(): { theme: Ref<ThemeSetting>; setTheme: (setting: ThemeSetting) => void } {
-  theme.value = readStoredSetting();
-  applySetting(theme.value);
+  if (!initialized) {
+    theme.value = readStoredSetting();
+    applySetting(theme.value);
+    initialized = true;
+  }
   return { theme, setTheme };
 }

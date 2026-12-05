@@ -1155,9 +1155,22 @@ function onSheetRemove(): void {
   }
 
   /*
-   * chips 单行截断：只留前两枚，第三枚起整枚藏掉，
-   * 多出来的枚数折进「+N」徽标（窄屏不换行，一枚徽标兜底）。
+   * chips 单行截断（设计稿：不折行，折行会破薄行高度）：
+   * 基线的 `flex-wrap: wrap` 在窄屏收成不换行，放不下时**整行**在右端
+   * 被 overflow 裁掉（数量上限由「+N」徽标兜底，完整标签列表在标签
+   * 编辑器里看）。`.meta__tags` 自带 `min-width: 0`，才缩得进 meta 行。
    */
+  .meta__tags {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  /* 长标签自身也不折行：chip 内部折行同样会把薄行撑破，整枚跟着单行走。 */
+  .chip {
+    white-space: nowrap;
+  }
+
+  /* 第三枚起整枚藏掉，枚数折进「+N」徽标。 */
   .chip:nth-child(n+3):not(.chip--more) {
     display: none;
   }

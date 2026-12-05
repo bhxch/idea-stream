@@ -1,9 +1,24 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THEME_STORAGE_KEY, useTheme } from './useTheme';
+import { THEME_STORAGE_KEY } from './useTheme';
+
+/**
+ * useTheme 是模块级单例:一次会话只在**首次** useTheme() 时读一次存储,
+ * 之后的调用直接复用内存态。每条用例都必须拿到「没初始化过」的干净单例
+ * —— 否则后跑的用例复用前一条的内存态,「读存储」的分支根本不会执行
+ * (比如「存了非法值回落 system」那条,存储写在调用之前,不重读就断言空转)。
+ * 所以每条用例先 resetModules 再动态 import,拿一份全新的模块状态。
+ */
+async function freshTheme() {
+  const { useTheme } = await import('./useTheme');
+  return useTheme();
+}
 
 describe('useTheme', () => {
   beforeEach(() => {
+    // 单例状态随模块走:清掉模块注册表,上面的动态 import 才能拿到新的一份。
+    vi.resetModules();
+
     // ⚠️ 裸的 `localStorage` 在这个环境里**不是** jsdom 的:Node(22+)自己也定义了
     // 一个全局 `localStorage` 访问器(实验性 webstorage,没开 flag 时返回 undefined),
     // vitest 填充全局时会跳过已有的键 —— jsdom 那份真身就被它挡住了。
@@ -29,15 +44,15 @@ describe('useTheme', () => {
     vi.restoreAllMocks();
   });
 
-  it('初始(没存过)回落 system,html 上没有 data-theme', () => {
-    const { theme } = useTheme();
+  it('初始(没存过)回落 system,html 上没有 data-theme', async () => {
+    const { theme } = await freshTheme();
 
     expect(theme.value).toBe('system');
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 
-  it("setTheme('amoled'):写入 localStorage、设 data-theme、meta 收成无 media 的单色", () => {
-    const { setTheme } = useTheme();
+  it("setTheme('amoled'):写入 localStorage、设 data-theme、meta 收成无 media 的单色", async () => {
+    const { setTheme } = await freshTheme();
 
     setTheme('amoled');
 
@@ -53,8 +68,8 @@ describe('useTheme', () => {
     });
   });
 
-  it("setTheme('system'):移除 data-theme,meta 恢复两条带 media 的", () => {
-    const { setTheme } = useTheme();
+  it("setTheme('system'):移除 data-theme,meta 恢复两条带 media 的", async () => {
+    const { setTheme } = await freshTheme();
 
     setTheme('system');
 
@@ -67,22 +82,38 @@ describe('useTheme', () => {
     expect(metas[1].getAttribute('content')).toBe('#15151a');
   });
 
-  it('存了非法值(purple):回落 system,html 上不设 data-theme', () => {
+  it('存了非法值(purple):回落 system,html 上不设 data-theme', async () => {
     globalThis.localStorage.setItem(THEME_STORAGE_KEY, 'purple');
 
-    const { theme } = useTheme();
+    const { theme } = await freshTheme();
 
     expect(theme.value).toBe('system');
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 
-  it('localStorage 写不进去(配额满):不抛异常,data-theme 照常设置', () => {
-    const { setTheme } = useTheme();
+  it('localStorage 写不进去(配额满):不抛异常,data-theme 照常设置', async () => {
+    const { setTheme } = await freshTheme();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota');
     });
 
     expect(() => setTheme('dark')).not.toThrow();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('存储写失败后再调 useTheme():不重读存储,主题不弹回(单例一次会话只读一次)', async () => {
+    const first = await freshTheme();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    first.setTheme('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    // 组件重挂载(如回到 HomePage)会再调一次 useTheme():若每次调用都重读,
+    // 存储里没有 dark(写失败了),主题就被静默弹回 system —— 用户刚切的档丢了。
+    // 单例口径下内存态是一次会话内的权威,重挂载不得改写它。
+    const second = await freshTheme();
+    expect(second.theme.value).toBe('dark');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 });
