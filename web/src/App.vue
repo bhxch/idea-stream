@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ToastHost from './components/ToastHost.vue';
+import UpdatePrompt from './components/UpdatePrompt.vue';
 </script>
 
 <template>
@@ -12,4 +13,5 @@ import ToastHost from './components/ToastHost.vue';
   <a class="skip-link" href="#main-content">跳到主内容</a>
   <RouterView />
   <ToastHost />
+  <UpdatePrompt />
 </template>
