@@ -39,7 +39,7 @@ Get this table in place before you go any further — with the wrong version the
 
 | Dependency | Version | Notes |
 |---|---|---|
-| .NET SDK | **10.0.113** | Pinned by the `global.json` at the repo root (`rollForward: latestPatch` — patch releases inside the 10.0.1xx band may roll forward, other major/feature bands are refused). Install this version yourself: any other version fails at the `restore` stage (NU1903 / NU1101), and the error message there does not point at the real cause. CI pins the same version with `actions/setup-dotnet` (`.github/workflows/ci.yml`). The csproj explicitly bumps ILCompiler to 10.0.14 to avoid the advisory (GHSA-p3jp-9v83-76w9) hit by the 10.0.13 built into this SDK; `TreatWarningsAsErrors` turns NU1903 into an error → restore fails outright. Any conclusion about a different SDK version has to be re-verified |
+| .NET SDK | **11.0.100** | Pinned by the `global.json` at the repo root to the 11.0.1xx band (`rollForward: latestPatch` — patch releases inside the 11.0.1xx band may roll forward, other major/feature bands are refused). Install this version yourself: any other version fails at the `restore` stage (NU1903 / NU1101), and the error message there does not point at the real cause. CI pins the same version with `actions/setup-dotnet` (`.github/workflows/ci.yml`). `Directory.Build.props` turns on `TreatWarningsAsErrors`, so NuGet's advisory warnings (NU1903) become errors — switching the SDK feature band changes the set of bundled packages, and `restore` can fail right there. Any conclusion about a different SDK version has to be re-verified |
 | Node / npm | Node **24** | Same as CI |
 | Python | **3.9+** | The fetcher uses only the standard library, no third-party dependencies |
 | clang + zlib1g-dev | Any recent version | The build dependencies for publishing Native AOT on Linux (`apt-get install -y clang zlib1g-dev`) |
@@ -47,7 +47,7 @@ Get this table in place before you go any further — with the wrong version the
 Check it with one line once it is installed:
 
 ```bash
-dotnet --version   # it has to print 10.0.113
+dotnet --version   # it has to print 11.0.100
 ```
 
 ---
@@ -63,7 +63,7 @@ cd web && npm ci && npm run build && cd ..
 
 ```bash
 # ② Publish the Native AOT artifact — repo root
-#    Check first: dotnet --version has to print 10.0.113 (see "Prerequisites")
+#    Check first: dotnet --version has to print 11.0.100 (see "Prerequisites")
 dotnet publish server/IdeaApp/IdeaApp.csproj -c Release -r linux-x64 \
   -p:PublishAot=true -p:InvariantGlobalization=true
 ```
@@ -96,7 +96,7 @@ at `/openapi/v1.json`. The first start creates the database and the tables autom
 > After publishing, run `ls server/IdeaApp/bin/Release/net10.0/linux-x64/publish/wwwroot`
 > and confirm that `index.html` and `assets/` are both there.
 
-> ⚠️ **Step ② depends on .NET SDK 10.0.113 and clang**: with a different SDK version, `restore` can fail outright
+> ⚠️ **Step ② depends on .NET SDK 11.0.100 and clang**: with a different SDK version, `restore` can fail outright
 > (see [Known Limitations and Gotchas](#known-limitations-and-gotchas)). Publishing Native AOT on Linux additionally
 > needs the build dependencies `clang` and `zlib1g-dev`.
 
@@ -260,7 +260,7 @@ The full steps for installing the thin shell, fetching the manual and calling th
 IdeaApp.sln                 The solution
 Directory.Build.props       Global build properties (TreatWarningsAsErrors and the like)
 verify.sh                   One command for all eight gates (see "CI and Gates")
-global.json                 Pins the .NET SDK at 10.0.113 (rollForward=latestPatch)
+global.json                 Pins the .NET SDK at 11.0.100 (rollForward=latestPatch)
 openapi/idea-v1.json        A snapshot of the OpenAPI 3.1 contract (committed to the repo)
 docs/
   nginx/idea.conf           The nginx reverse-proxy configuration
@@ -680,7 +680,7 @@ fail-fast, and if any step fails the overall exit code is non-zero.
 | client | the python unit tests of the fetcher + the test script of the fetcher |
 | aot | install `clang`/`zlib1g-dev` → build the frontend → `bash server/scripts/aot-smoke.sh` |
 
-The versions are pinned: .NET SDK **10.0.113** (pinned in one place — `global.json` and CI agree), Node **24** (the
+The versions are pinned: .NET SDK **11.0.100** (pinned in one place — `global.json` and CI agree), Node **24** (the
 same as locally). Older runs of the same ref are cancelled automatically; `permissions: contents: read`, so CI does
 not write back to the repository.
 
@@ -1187,9 +1187,12 @@ them in parallel would reset each other.
   **omitting the registration throws `NoMetadataForType` already during development**; but the reflection /
   trimming kind of degradation only a real artifact exposes, and both have to be run (`dotnet test` cannot
   detect AOT degradation).
-- **Changing the .NET SDK version means re-verifying the ILCompiler part**: the csproj explicitly bumps ILCompiler to
-  10.0.14 to avoid the advisory hit by the 10.0.13 built into SDK 10.0.113; `TreatWarningsAsErrors` turns NU1903 into
-  an error → restore fails outright.
+- **Switching the .NET SDK feature band means re-verifying the advisories**: `TreatWarningsAsErrors` in
+  `Directory.Build.props` turns NU1903 into an error → restore fails outright. Historical lesson: in the SDK 10.0.113
+  days, the ILCompiler 10.0.13 built into that SDK hit the advisory GHSA-p3jp-9v83-76w9, and the csproj explicitly
+  pinned ILCompiler to the fixed version 10.0.14; after moving to SDK 11.0.100, the ILCompiler it bundles (10.0.15)
+  already contains the fix, and that pin was removed along with it. Run `dotnet restore` and look before drawing any
+  conclusion about a new SDK.
 - **Changing the request body limit of nginx means changing the manual as well**: the 413 has no `code`, and the
   manual's `references/errors.md` says the same thing.
 - **A missing entry `SKILL.md` in the copy pointed at by `Skill:Path`** shares **the same 404 code** as "the path

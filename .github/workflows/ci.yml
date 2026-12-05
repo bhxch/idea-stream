@@ -9,8 +9,7 @@
 # 互不牵连（后端挂了不用等前端跑完），也让 required check 能各自标红。
 #
 # 版本钉死：
-#   - .NET SDK 10.0.113 —— 与仓库根的 global.json 一致；csproj 里那段 ILCompiler 10.0.14
-#     的注释针对的正是这个 SDK 内置的 ILCompiler 10.0.13（换 SDK 结论要重验）。
+#   - .NET SDK 11.0.100 —— 与仓库根的 global.json 一致（换 SDK 结论要重验）。
 #   - Node 24 —— 与本地一致（本地 v24.13.0）。
 
 name: CI
@@ -60,7 +59,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.113'
+          dotnet-version: '11.0.100'
 
       - name: dotnet test
         run: dotnet test server/IdeaApp.Tests/IdeaApp.Tests.csproj
@@ -108,7 +107,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.113'
+          dotnet-version: '11.0.100'
 
       - name: npm ci
         working-directory: web
@@ -167,7 +166,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.113'
+          dotnet-version: '11.0.100'
 
       # Native AOT 在 Linux 上的构建依赖就是这两个（微软文档给的：
       # apt-get install clang zlib1g-dev）。不赌 runner 镜像里有没有，直接装。

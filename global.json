@@ -1,19 +1,19 @@
 {
-  // 把 .NET SDK 钉在这个版本上。
+  // 把 .NET SDK 钉在这个特性带上。
   //
-  // 为什么要有这层兜底：csproj 把 ILCompiler 显式提到 10.0.14（避开 SDK 10.0.113
-  // 内置的 10.0.13 命中的 advisory GHSA-p3jp-9v83-76w9），而 Directory.Build.props
-  // 开着 TreatWarningsAsErrors —— 版本对不上时，restore 阶段的报错（NU1903 / NU1101）
-  // 完全不指向真正的原因。钉住版本，那类报错就不会出现在「只是版本不同」的时候。
+  // 为什么要有这层兜底：Directory.Build.props 开着 TreatWarningsAsErrors，
+  // NuGet 的 advisory 告警（NU1903）会被升级成错误——SDK 换特性带时，
+  // 内置包的集合跟着变，restore 阶段的报错（NU1903 / NU1101）完全不指向
+  // 真正的原因。钉住特性带，那类报错就不会出现在「只是版本不同」的时候。
   //
-  // rollForward = latestPatch：允许同一条特性带（10.0.1xx）里的补丁版向前滚，
-  // 但拒绝别的大版本/特性带（10.0.2xx、9.x 之类）。发行版的 dotnet-sdk 包在
-  // 原地升级（10.0.113 → 10.0.114）时不会把仓库弄坏，换大版本则会被挡住。
+  // rollForward = latestPatch：允许同一条特性带（11.0.1xx）里的补丁版向前滚，
+  // 但拒绝别的大版本/特性带（11.0.2xx、10.x 之类）。SDK 在原地升级
+  // （11.0.100 → 11.0.101）时不会把仓库弄坏，换特性带/大版本则会被挡住。
   //
-  // CI 用 actions/setup-dotnet 把版本钉死在 10.0.113（.github/workflows/ci.yml），
+  // CI 用 actions/setup-dotnet 把版本钉死在 11.0.100（.github/workflows/ci.yml），
   // 与这里一致。
   "sdk": {
-    "version": "10.0.113",
+    "version": "11.0.100",
     "rollForward": "latestPatch",
     "allowPrerelease": false
   }

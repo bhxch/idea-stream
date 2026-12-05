@@ -36,7 +36,7 @@
 
 | 依赖 | 版本 | 说明 |
 |---|---|---|
-| .NET SDK | **10.0.113** | 仓库根的 `global.json` 把它钉死（`rollForward: latestPatch` —— 允许 10.0.1xx 里的补丁版向前滚，拒绝别的大版本/特性带）。请自己装这个版本：装错了会在 `restore` 阶段炸（NU1903 / NU1101），而那时的报错不指向真正的原因。CI 用 `actions/setup-dotnet` 钉在同一版本（`.github/workflows/ci.yml`）。csproj 把 ILCompiler 显式提到 10.0.14，避开这个 SDK 内置的 10.0.13 命中的 advisory（GHSA-p3jp-9v83-76w9）；`TreatWarningsAsErrors` 会把 NU1903 升级成错误 → restore 直接失败。换 SDK 版本的结论要重验 |
+| .NET SDK | **11.0.100** | 仓库根的 `global.json` 把它钉在 11.0.1xx 特性带（`rollForward: latestPatch` —— 允许 11.0.1xx 里的补丁版向前滚，拒绝别的大版本/特性带）。请自己装这个版本：装错了会在 `restore` 阶段炸（NU1903 / NU1101），而那时的报错不指向真正的原因。CI 用 `actions/setup-dotnet` 钉在同一版本（`.github/workflows/ci.yml`）。`Directory.Build.props` 开着 `TreatWarningsAsErrors`，NuGet 的 advisory 告警（NU1903）会被升级成错误，SDK 特性带一换、内置包集合跟着变，restore 就可能当场失败。换 SDK 版本的结论要重验 |
 | Node / npm | Node **24** | 与 CI 一致 |
 | Python | **3.9+** | 取件器只用标准库，无第三方依赖 |
 | clang + zlib1g-dev | 任意近期版本 | Linux 上发布 Native AOT 的构建依赖（`apt-get install -y clang zlib1g-dev`） |
@@ -44,7 +44,7 @@
 装完先自检一行：
 
 ```bash
-dotnet --version   # 必须输出 10.0.113
+dotnet --version   # 必须输出 11.0.100
 ```
 
 ---
@@ -60,7 +60,7 @@ cd web && npm ci && npm run build && cd ..
 
 ```bash
 # ② 发布 Native AOT 产物 —— 仓库根
-#    先自检：dotnet --version 必须是 10.0.113（见「前置条件」）
+#    先自检：dotnet --version 必须是 11.0.100（见「前置条件」）
 dotnet publish server/IdeaApp/IdeaApp.csproj -c Release -r linux-x64 \
   -p:PublishAot=true -p:InvariantGlobalization=true
 ```
@@ -92,7 +92,7 @@ python3 ~/.zcode/skills/idea-manager/scripts/fetch.py
 > 发布后用 `ls server/IdeaApp/bin/Release/net10.0/linux-x64/publish/wwwroot`
 > 确认 `index.html` 与 `assets/` 都在。
 
-> ⚠️ **第 ② 步依赖 .NET SDK 10.0.113 与 clang**：换成别的 SDK 版本，
+> ⚠️ **第 ② 步依赖 .NET SDK 11.0.100 与 clang**：换成别的 SDK 版本，
 > `restore` 可能直接失败（见[已知限制与坑](#已知限制与坑)）。Linux 上发布 Native AOT
 > 还需要构建依赖 `clang` 与 `zlib1g-dev`。
 
@@ -251,7 +251,7 @@ agent 侧的说明书**由服务端分发** —— 服务端改了 API，agent �
 IdeaApp.sln                 解决方案
 Directory.Build.props       全局编译属性（TreatWarningsAsErrors 等）
 verify.sh                   一条命令跑完八道闸门（见「CI 与闸门」）
-global.json                 把 .NET SDK 钉在 10.0.113（rollForward=latestPatch）
+global.json                 把 .NET SDK 钉在 11.0.100（rollForward=latestPatch）
 openapi/idea-v1.json        OpenAPI 3.1 契约快照（提交进仓库）
 docs/
   nginx/idea.conf           nginx 反代配置
@@ -655,7 +655,7 @@ bash verify.sh
 | client | 取件器的 python 单测 + 取件器测试脚本 |
 | aot | 装 `clang`/`zlib1g-dev` → 构建前端 → `bash server/scripts/aot-smoke.sh` |
 
-版本钉死：.NET SDK **10.0.113**（`global.json` 与 CI 同一处钉）、Node **24**（与本地一致）。
+版本钉死：.NET SDK **11.0.100**（`global.json` 与 CI 同一处钉）、Node **24**（与本地一致）。
 同 ref 的旧运行自动取消；`permissions: contents: read`，CI 不写回仓库。
 
 > ⚠️ **CI 不跑 `verify.sh`** —— 它是把那几条命令**逐条对应**到 6 个 job 上，
@@ -1113,9 +1113,11 @@ Playwright 的 workers 固定 1（共用一个库），并行会互相复位。
 - **AOT 的 JSON 源生成上下文**：加 DTO 必须在 `IdeaJsonContext` 登记，
   **漏登记在开发期就抛 `NoMetadataForType`**；但反射 / 裁剪类退化只有真产物才暴露，
   两条都得跑（`dotnet test` 测不出 AOT 退化）。
-- **换 .NET SDK 版本要重验 ILCompiler 那段**：csproj 把 ILCompiler 显式提到 10.0.14，
-  避开 SDK 10.0.113 内置的 10.0.13 命中的 advisory；`TreatWarningsAsErrors` 会把
-  NU1903 升级成错误 → restore 直接失败。
+- **换 .NET SDK 特性带要重验 advisory**：`Directory.Build.props` 的 `TreatWarningsAsErrors`
+  会把 NU1903 升级成错误 → restore 直接失败。历史教训：SDK 10.0.113 时代其内置的 ILCompiler
+  10.0.13 命中 advisory GHSA-p3jp-9v83-76w9，csproj 曾显式把 ILCompiler 钉到修复版 10.0.14；
+  换到 SDK 11.0.100 后，其内置的 ILCompiler（10.0.15）已含修复，那段钉版本随之删除。
+  再换 SDK 时先跑一遍 `dotnet restore` 看看再下结论。
 - **nginx 的请求体上限改了要连手册一起改**：413 没有 `code`，
   手册的 `references/errors.md` 里写的是同一个口径。
 - **`Skill:Path` 指向的副本里缺入口 `SKILL.md`**，与「路径没配」「目录不存在」
