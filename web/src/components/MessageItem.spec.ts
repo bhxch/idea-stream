@@ -806,4 +806,28 @@ describe('MessageItem', () => {
     // 动作单已关：断言 open 翻回 false —— DOM 摘除涉及出场过渡时机，归 e2e。
     expect(wrapper.findComponent(IdeaActionSheet).props('open')).toBe(false);
   });
+
+  it('请求在飞时动作单「🗑 删除」被挡下：不发 delete、不弹「已进回收站」，面板仍关', async () => {
+    const wrapper = mountItem({ busy: true });
+
+    await wrapper.get('button.meta__more').trigger('click');
+    await findSheetAction('🗑 删除').trigger('click');
+
+    // 父组件的在飞保护会静默丢弃这次删除：守卫拦在前面，
+    // 「已进回收站」更不能弹 —— 说了没发生的事就是假反馈。
+    expect(wrapper.emitted('delete')).toBeUndefined();
+    expect(showToastMock).not.toHaveBeenCalled();
+    // 关单是 sheet 自身的动作（动作项无条件 emit close），不受守卫影响。
+    expect(wrapper.findComponent(IdeaActionSheet).props('open')).toBe(false);
+  });
+
+  it('请求在飞时动作单「标记完成」同样被挡下（面板仍关）', async () => {
+    const wrapper = mountItem({ busy: true });
+
+    await wrapper.get('button.meta__more').trigger('click');
+    await findSheetAction('标记完成').trigger('click');
+
+    expect(wrapper.emitted('toggle-done')).toBeUndefined();
+    expect(wrapper.findComponent(IdeaActionSheet).props('open')).toBe(false);
+  });
 });

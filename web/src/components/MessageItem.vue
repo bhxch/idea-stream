@@ -563,14 +563,28 @@ function confirmDelete(): void {
 
 /* ── 长按动作单（窄屏主入口，模板尾部挂载）────────────────────────────── */
 
+/*
+ * 三个动作头部都有在飞守卫（`props.busy` 就返回）：桌面按钮是拿
+ * `:disabled="busy"` 挡的，动作单的动作项没有 disabled —— 父组件的在飞
+ * 保护是静默丢弃，动作发出去也会被丢，界面却摆出一副「做了」的样子，
+ * 假反馈比没反馈糟。守卫只拦「动作落地」：sheet 自己 emit 的 close
+ * 照常到达，面板照样收走（开着的单子留在原地更没法点）。
+ */
+
 /** 动作单「标记完成」：与桌面完成按钮同一条 emit，发完把单子收走。 */
 function onSheetToggleDone(): void {
+  if (props.busy) {
+    return;
+  }
   emit('toggle-done', props.idea.id);
   sheetOpen.value = false;
 }
 
 /** 动作单「编辑标签」：复用桌面「🏷 标签」的同一条路径（草稿恢复、静默补存都在里面）。 */
 function onSheetEditTags(): void {
+  if (props.busy) {
+    return;
+  }
   startTagEdit();
   sheetOpen.value = false;
 }
@@ -580,6 +594,9 @@ function onSheetEditTags(): void {
  * （回收站可捞回），提示一声就够。桌面「问一句再删」的路径保持原样。
  */
 function onSheetRemove(): void {
+  if (props.busy) {
+    return;
+  }
   emit('delete', props.idea.id);
   showToast('已进回收站');
   sheetOpen.value = false;
