@@ -152,5 +152,17 @@ const rows = computed(() => toRows(props.ideas));
   .row {
     grid-template-columns: 1fr;
   }
+
+  /*
+   * 行化之后条与条的分隔由条目自己的 border-bottom 承担（见 MessageItem），
+   * 列表与排再留 9px 的 gap 的话，每条想法就浮在「一条线 + 一段空白」
+   * 的交替节奏里——空白把行化的密度优势吃回去。gap 归零，条目贴着分隔线排。
+   *
+   * 侧距不用在这里补：`.home__content` 已经给了 12px 的左右内边距。
+   */
+  .list,
+  .row {
+    gap: 0;
+  }
 }
 </style>

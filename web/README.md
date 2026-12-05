@@ -42,6 +42,7 @@ web/
       projects.ts       项目列表
       settings.ts       设置项
     components/         可复用组件（列表项、编辑器、对话框、筛选栏……）
+      IdeaActionSheet.vue   条目长按动作单（窄屏：完成 / 复制正文 / 编辑标签 / 删除）
     pages/              路由级页面
       HomePage.vue         /                    收件箱（SSE 订阅在这里）
       ProjectsPage.vue     /projects            项目管理
@@ -49,6 +50,8 @@ web/
       WebhooksPage.vue     /webhooks            webhook 管理
       ProjectWebhooksPage.vue  /projects/:id/webhooks
     composables/        可复用的组合式函数（深链、滚动跟随、标签模式……）
+      useTheme.ts           主题四档偏好（跟随系统 / 浅色 / 深色 / AMOLED，localStorage）
+      useLongPress.ts       长按手势（触屏限定、滚动取消、吞触发后的误触 click）
     lib/                纯函数工具（过滤、合并、排序、格式化、错误处理）
     styles/             全局样式（theme.css 变量 + base.css 基础样式）
 ```

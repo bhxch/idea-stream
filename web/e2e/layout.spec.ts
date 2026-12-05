@@ -237,7 +237,9 @@ const ROUTES: RouteSpec[] = [
         : []),
       { name: '底部输入框', locator: page.getByRole('textbox', { name: /记一条想法/ }) },
       { name: '「记下」按钮', locator: page.getByRole('button', { name: '记下' }) },
-      { name: '顶栏的「⋯」菜单', locator: page.getByRole('button', { name: '更多' }) },
+      // exact：窄屏条目上有了「更多操作」触发钮（meta__more），「更多」的子串
+      // 匹配会同时打中两颗 —— 顶栏菜单要的是可访问名正好是「更多」的那颗。
+      { name: '顶栏的「⋯」菜单', locator: page.getByRole('button', { name: '更多', exact: true }) },
     ],
     containers: (page) => [
       // 消息流的滚动容器、整块内容区、顶栏。
@@ -1287,17 +1289,48 @@ test.describe('排版与响应式', () => {
     await expect.poll(() => readPointerEvents(select), '聚焦后勾选框还是点不到').toBe('auto');
   });
 
-  test('窄屏：勾选框与 🏷🗑 常驻', async ({ page, seed }) => {
+  test('窄屏：勾选框与完成圆点常驻，🏷🗑 退场（动作收进长按动作单）', async ({
+    page,
+    seed,
+  }) => {
     await openHome(page, seed, MOBILE_VIEWPORT);
 
+    const first = page.locator('.idea').first();
+
+    // 常驻的两件：勾选框（32×32 自绘）与完成圆点（纯展示的状态指示）。
+    // 勾选框沿用 opacity 口径（常驻 = 一直可见也一直可点）。
     expect(
-      await readOpacity(page.locator('.idea .select').first()),
+      await readOpacity(first.locator('.select')),
       '窄屏的勾选框不是常驻的',
     ).toBe(1);
+    await expect(
+      first.locator('.meta__done-dot'),
+      '窄屏看不到完成圆点（桌面由样式藏起的那枚，窄屏要顶替完成按钮）',
+    ).toBeVisible();
+
+    // 退场的三件：完成按钮、🏷🗑、删除确认条在窄屏 display:none——
+    // 这些动作全部收进长按动作单，可见控件只剩勾选框与信息。
+    await expect(
+      first.locator('.meta__done'),
+      '窄屏还留着桌面完成按钮',
+    ).toBeHidden();
+    await expect(
+      first.locator('.meta__action').first(),
+      '窄屏还留着 🏷🗑（动作单已接管）',
+    ).toBeHidden();
+
+    // 删除确认条默认不渲染（没点删除），DOM 里就不该有。
+    await expect(
+      first.locator('.confirm'),
+      '窄屏不该有删除确认条',
+    ).toHaveCount(0);
+
+    // 「更多操作」触发钮在 DOM 里但平时隐形（长按是主入口，键盘 Tab 到它
+    // 才显形——显形路径由 mobile-actions.spec.ts 的键盘用例守）。
     expect(
-      await readOpacity(page.locator('.idea .meta__action').first()),
-      '窄屏的 🏷🗑 不是常驻的',
-    ).toBe(1);
+      await readOpacity(first.locator('.meta__more')),
+      '窄屏的「更多操作」钮不该平时就显形',
+    ).toBe(0);
   });
 
   test('无悬停能力的设备：勾选框与 🏷🗑 常驻', async ({ browser, baseURL, seed }) => {
@@ -1335,7 +1368,8 @@ test.describe('排版与响应式', () => {
   test('窄屏：顶栏的新触发器够大', async ({ page, seed }) => {
     await openHome(page, seed, MOBILE_VIEWPORT);
 
-    await expectTapTarget(page.getByRole('button', { name: '更多' }), '顶栏的「⋯」菜单');
+    // exact：条目上的「更多操作」触发钮（meta__more）会让「更多」的子串匹配撞名。
+    await expectTapTarget(page.getByRole('button', { name: '更多', exact: true }), '顶栏的「⋯」菜单');
     await expectTapTarget(page.getByRole('button', { name: '搜索' }), '顶栏的「🔍」');
     await expectTapTarget(page.locator('.project-dropdown__trigger'), '顶栏的项目下拉触发器');
   });
