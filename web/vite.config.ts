@@ -1,8 +1,38 @@
 import vue from '@vitejs/plugin-vue';
+import { VitePWA } from 'vite-plugin-pwa';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    VitePWA({
+      // prompt:新 SW 装好后不自动接管,由 UpdatePrompt 弹提示、用户点了才刷新。
+      // 因此这里绝不能配 workbox.skipWaiting / clientsClaim(见 spec 反目标)。
+      registerType: 'prompt',
+      manifest: {
+        name: 'Idea 想法流',
+        short_name: '想法流',
+        lang: 'zh-CN',
+        display: 'standalone',
+        start_url: '/',
+        theme_color: '#f6f6f8',
+        background_color: '#f6f6f8',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // 默认 glob 不递归子目录,icons/*.png 会漏 —— 显式递归全收。
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallback: 'index.html',
+        // /api 是数据接口,绝不能被导航兜底拦成 HTML。
+        navigateFallbackDenylist: [/^\/api\//],
+      },
+    }),
+  ],
   base: '/',
   build: {
     // 产物直接落到后端的 wwwroot，由 ASP.NET Core 同源托管（Task 12 接线）。
