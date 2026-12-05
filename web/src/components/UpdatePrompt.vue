@@ -11,6 +11,11 @@ import { registerSW } from 'virtual:pwa-register';
  * 的页面(输入框里的草稿、展开的面板)会被硬切成新版 —— 见 PWA spec
  * (docs/superpowers/specs/2026-12-05-pwa-design.md)的反目标。这里只在
  * onNeedRefresh(新 SW 装好、等接管)时弹提示,用户点了才切。
+ *
+ * 多标签行为(有意为之,别当 bug 报):同源多个标签页都收到过 waiting 事件、
+ * 都挂了更新监听 —— A 标签点「刷新」让 SW 接管后,B 标签会被**插件**自动
+ * reload(用户在 B 里没点也会动)。这是 skipWaiting 流的标准安全形态:
+ * 不跟着 reload 的话 B 会混用新旧两套 precache,状态不一致才是真问题。
  */
 const state = reactive({ needRefresh: false });
 
